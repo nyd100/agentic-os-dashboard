@@ -1,7 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Heebo, JetBrains_Mono } from "next/font/google";
+import { Heebo, Inter, JetBrains_Mono } from "next/font/google";
 import { getAppName, getAppSubtitle } from "@/lib/config";
+import { DEFAULT_LOCALE, LocaleProvider } from "@/lib/i18n";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 const heebo = Heebo({
   subsets: ["hebrew", "latin"],
@@ -41,22 +48,24 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const defaultDir = DEFAULT_LOCALE === "he" ? "rtl" : "ltr";
+
   return (
     <html
-      lang="he"
-      dir="rtl"
+      lang={DEFAULT_LOCALE}
+      dir={defaultDir}
       suppressHydrationWarning
-      className={`${heebo.variable} ${jetbrainsMono.variable} dark`}
+      className={`${inter.variable} ${heebo.variable} ${jetbrainsMono.variable} dark`}
     >
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('agentic-os-theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f4f6fa');}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('agentic-os-theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#f4f6fa');}var l=localStorage.getItem('agentic-os-locale');if(l==='he'||l==='en'){document.documentElement.lang=l;document.documentElement.dir=(l==='he'?'rtl':'ltr');}}catch(e){}})();`,
           }}
         />
       </head>
       <body className="min-h-screen bg-[#06070b] text-zinc-100 bg-grid-subtle selection:bg-sky-500/30">
-        {children}
+        <LocaleProvider>{children}</LocaleProvider>
       </body>
     </html>
   );

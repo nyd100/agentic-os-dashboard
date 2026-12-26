@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   Bot,
   ChevronLeft,
+  ChevronRight,
   Cpu,
   FileCode2,
   FolderGit2,
@@ -14,20 +15,14 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
+import { formatRelativeAgo, useI18n } from "@/lib/i18n";
 import type {
   AgentSession,
   ConfiguredAgent,
   ProjectArchitecture,
   ProviderId,
 } from "@/lib/types";
-import {
-  formatRelativeAgoHe,
-  formatTokensCompact,
-  formatUsd,
-  LaneBadge,
-  PROVIDER_THEMES,
-  ProviderIcon,
-} from "./shared";
+import { formatTokensCompact, formatUsd, LaneBadge, PROVIDER_THEMES, ProviderIcon } from "./shared";
 
 function deriveFallbackProjects(sessions: AgentSession[]): ProjectArchitecture[] {
   const map = new Map<string, ProjectArchitecture>();
@@ -74,10 +69,11 @@ function VisualArchitectureGraph({
   leads: AgentSession[];
   onSelectSession: (s: AgentSession) => void;
 }) {
+  const { t, isRtl } = useI18n();
   const visibleLeads = leads.slice(0, 4);
   if (visibleLeads.length === 0) return null;
 
-  // Build layout coordinates (RTL flow: Project on right X=760 -> Leads at X=430 -> Subagents on left X=110)
+  // Build layout coordinates (LTR: Project left -> Leads middle -> Subagents right; RTL mirrors)
   const subNodes: Array<{
     id: string;
     leadIdx: number;
@@ -123,18 +119,18 @@ function VisualArchitectureGraph({
 
   const svgHeight = Math.max(170, cursorY + 14);
   const rootY = svgHeight / 2;
-  const rootX = 760;
+  const rootX = isRtl ? 760 : 140;
   const leadX = 450;
-  const subX = 120;
+  const subX = isRtl ? 120 : 780;
 
   return (
     <div className="rounded-2xl border border-white/[0.08] bg-[#0a0d16]/95 p-4 sm:p-5 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h3 className="text-sm font-bold text-white flex items-center gap-2">
           <Network className="h-4 w-4 text-blue-400" />
-          מפת טופולוגיה אינטראקטיבית (פרויקט ← סוכן ראשי ← תת-סוכנים)
+          {t.topologyTitle}
         </h3>
-        <span className="text-[11px] text-slate-400">לחץ על כל סוכן ראשי לפתיחת פרטים</span>
+        <span className="text-[11px] text-slate-400">{t.topologyHint}</span>
       </div>
 
       <div className="overflow-x-auto no-scrollbar" dir="ltr">
@@ -142,27 +138,37 @@ function VisualArchitectureGraph({
           viewBox={`0 0 900 ${svgHeight}`}
           className="w-full min-w-[640px] h-auto select-none"
           role="img"
-          aria-label={`ארכיטקטורת סוכנים עבור ${project.name}`}
+          aria-label={t.topologyAria(project.name)}
         >
           {/* Edges: Root -> Lead */}
-          {leadNodes.map((ln, idx) => (
-            <path
-              key={`e-root-${idx}`}
-              d={`M ${rootX - 88} ${rootY} C ${rootX - 180} ${rootY}, ${leadX + 180} ${ln.y}, ${leadX + 95} ${ln.y}`}
-              fill="none"
-              stroke={ln.color}
-              strokeOpacity="0.45"
-              strokeWidth="2"
-            />
-          ))}
+          {leadNodes.map((ln, idx) => {
+            const x1 = isRtl ? rootX - 88 : rootX + 88;
+            const x2 = isRtl ? leadX + 95 : leadX - 95;
+            const c1 = isRtl ? rootX - 180 : rootX + 180;
+            const c2 = isRtl ? leadX + 180 : leadX - 180;
+            return (
+              <path
+                key={`e-root-${idx}`}
+                d={`M ${x1} ${rootY} C ${c1} ${rootY}, ${c2} ${ln.y}, ${x2} ${ln.y}`}
+                fill="none"
+                stroke={ln.color}
+                strokeOpacity="0.45"
+                strokeWidth="2"
+              />
+            );
+          })}
 
           {/* Edges: Lead -> Subagent */}
           {subNodes.map((sn) => {
             const parent = leadNodes[sn.leadIdx];
+            const x1 = isRtl ? leadX - 95 : leadX + 95;
+            const x2 = isRtl ? subX + 96 : subX - 96;
+            const c1 = isRtl ? leadX - 175 : leadX + 175;
+            const c2 = isRtl ? subX + 165 : subX - 165;
             return (
               <path
                 key={`e-sub-${sn.id}`}
-                d={`M ${leadX - 95} ${parent.y} C ${leadX - 175} ${parent.y}, ${subX + 165} ${sn.y}, ${subX + 96} ${sn.y}`}
+                d={`M ${x1} ${parent.y} C ${c1} ${parent.y}, ${c2} ${sn.y}, ${x2} ${sn.y}`}
                 fill="none"
                 stroke="#8B5CF6"
                 strokeOpacity="0.45"
@@ -317,6 +323,8 @@ export default function ProjectArchitectureView({
   initialProjectName?: string | null;
   onSelectSession: (s: AgentSession) => void;
 }) {
+  const { t, locale, dir, isRtl } = useI18n();
+  const ChevronDir = isRtl ? ChevronLeft : ChevronRight;
   const projects = useMemo(
     () => (rawProjects && rawProjects.length > 0 ? rawProjects : deriveFallbackProjects(sessions)),
     [rawProjects, sessions]
@@ -366,36 +374,36 @@ export default function ProjectArchitectureView({
   if (!activeProject) {
     return (
       <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/90 p-10 text-center text-sm text-slate-400">
-        לא נמצאו פרויקטים בסריקה האחרונה.
+        {t.noProjectsFound}
       </div>
     );
   }
 
   return (
-    <div className="space-y-5 sm:space-y-6 text-right" dir="rtl">
+    <div className="space-y-5 sm:space-y-6 text-start" dir={dir}>
       {/* Project Selector Header */}
       <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
               <Network className="h-4 w-4 text-blue-400" />
-              בחירת פרויקט ומיפוי ארכיטקטורת תת-סוכנים
+              {t.archTitle}
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              בחר פרויקט כדי לראות את מפת הצמתים, עץ תת-הסוכנים, הגדרות Agent Blueprints ו-Skills משויכים
+              {t.archSubtitle}
             </p>
           </div>
 
           <select
             value={activeProject.name}
             onChange={(e) => setSelectedProjectName(e.target.value)}
-            aria-label="בחר פרויקט"
+            aria-label={t.selectProject}
             className="w-full sm:w-64 rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs font-medium text-white focus:border-blue-500/60 focus:outline-none"
             dir="ltr"
           >
             {projects.map((p) => (
               <option key={p.id} value={p.name} className="bg-[#0c0e15]">
-                {p.name} ({p.subagentsCount} subagents · {p.sessionsCount} sessions)
+                {p.name} ({p.subagentsCount} {t.subagentsWord} · {p.sessionsCount} {t.sessionsWord})
               </option>
             ))}
           </select>
@@ -462,7 +470,7 @@ export default function ProjectArchitectureView({
                 })}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-300">
-                <span>פעילות אחרונה: {formatRelativeAgoHe(activeProject.lastActivityAt, nowMs)}</span>
+                <span>{t.lastActivity} {formatRelativeAgo(activeProject.lastActivityAt, nowMs, locale)}</span>
                 {activeProject.instructionFiles.length > 0 && (
                   <span
                     className="inline-flex items-center gap-1 font-mono text-[11px] text-amber-300"
@@ -481,25 +489,25 @@ export default function ProjectArchitectureView({
               <div className="font-mono text-sm sm:text-base font-bold text-white">
                 {activeProject.sessionsCount}
               </div>
-              <div className="text-[10px] text-slate-400">סשנים</div>
+              <div className="text-[10px] text-slate-400">{t.sessionsWord}</div>
             </div>
             <div className="rounded-xl border border-violet-500/25 bg-violet-500/10 px-2.5 py-2 text-center">
               <div className="font-mono text-sm sm:text-base font-bold text-violet-300">
                 {activeProject.subagentsCount}
               </div>
-              <div className="text-[10px] text-violet-200/80">תת-סוכנים</div>
+              <div className="text-[10px] text-violet-200/80">{t.subagentsWord}</div>
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-black/40 px-2.5 py-2 text-center">
               <div className="font-mono text-sm sm:text-base font-bold text-blue-300">
                 {formatTokensCompact(activeProject.totalTokens)}
               </div>
-              <div className="text-[10px] text-slate-400">טוקנים</div>
+              <div className="text-[10px] text-slate-400">{t.tokensWord}</div>
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-black/40 px-2.5 py-2 text-center">
               <div className="font-mono text-sm sm:text-base font-bold text-emerald-300">
                 {formatUsd(activeProject.estimatedCostUsd)}
               </div>
-              <div className="text-[10px] text-slate-400">שווי</div>
+              <div className="text-[10px] text-slate-400">{t.valueWord}</div>
             </div>
           </div>
         </div>
@@ -517,16 +525,16 @@ export default function ProjectArchitectureView({
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
             <Bot className="h-4 w-4 text-violet-400" />
-            פירוט תת-סוכנים בפועל
+            {t.activeSubagentsTitle}
           </h3>
           <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-            {sessionsWithSubagents.length} סשנים עם האצלה
+            {t.delegatedSessions(sessionsWithSubagents.length)}
           </span>
         </div>
 
         {sessionsWithSubagents.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/10 bg-[#0c0e15]/70 p-6 text-center text-xs text-slate-400">
-            לא הופעלו תת-סוכנים בסשנים האחרונים של פרויקט זה.
+            {t.noSubagentsInProject}
           </div>
         ) : (
           <div className="space-y-4">
@@ -565,7 +573,7 @@ export default function ProjectArchitectureView({
                         <button
                           type="button"
                           onClick={() => onSelectSession(lead)}
-                          className="text-right text-xs sm:text-sm font-bold text-white hover:text-blue-300 transition line-clamp-2"
+                          className="text-start text-xs sm:text-sm font-bold text-white hover:text-blue-300 transition line-clamp-2"
                         >
                           {lead.title}
                         </button>
@@ -574,15 +582,15 @@ export default function ProjectArchitectureView({
 
                     <div className="flex items-center gap-2 shrink-0 justify-end">
                       <span className="rounded-lg border border-violet-500/30 bg-violet-500/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-violet-200 tabular-nums">
-                        {lead.subagents.length} תת-סוכנים
+                        {t.subagentsCount(lead.subagents.length)}
                       </span>
                       <button
                         type="button"
                         onClick={() => onSelectSession(lead)}
                         className="pressable inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-slate-200 hover:bg-white/10"
                       >
-                        פרטים
-                        <ChevronLeft className="h-3.5 w-3.5" />
+                        {t.details}
+                        <ChevronDir className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   </div>
@@ -625,7 +633,7 @@ export default function ProjectArchitectureView({
                               <Wrench className="h-3 w-3 text-slate-400" />
                               {sub.toolCalls}
                             </span>
-                            <span>{sub.turns} תורות</span>
+                            <span>{t.turnsCount(sub.turns)}</span>
                             {sub.tokens > 0 && (
                               <span className={theme.metricText}>
                                 {formatTokensCompact(sub.tokens)}
@@ -661,10 +669,10 @@ export default function ProjectArchitectureView({
           <div className="flex items-center justify-between mb-3.5">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Shield className="h-4 w-4 text-orange-400" />
-              סוכנים מוגדרים (Agent Blueprints)
+              {t.blueprintsTitle}
             </h3>
             <span className="text-[11px] text-slate-400 font-mono tabular-nums">
-              {allDefinedAgents.length} הגדרות
+              {t.definitionsCount(allDefinedAgents.length)}
             </span>
           </div>
 
@@ -688,7 +696,7 @@ export default function ProjectArchitectureView({
                       </span>
                     )}
                     <span className="rounded border border-white/10 bg-black/40 px-1.5 py-0.5 text-[10px] text-slate-300">
-                      {agent.scope === "project" ? "פרויקט" : "גלובלי"}
+                      {agent.scope === "project" ? t.scopeProject : t.scopeGlobal}
                     </span>
                   </div>
                 </div>
@@ -720,11 +728,11 @@ export default function ProjectArchitectureView({
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 sm:p-5">
           <h3 className="text-sm font-bold text-white flex items-center gap-2 mb-3">
             <Sparkles className="h-4 w-4 text-blue-400" />
-            Skills משויכים לפרויקט ({activeProject.skills.length})
+            {t.projectSkillsTitle(activeProject.skills.length)}
           </h3>
           {activeProject.skills.length === 0 ? (
             <p className="text-xs text-slate-400">
-              לא נמצאה תיקיית Skills ייעודית בתוך הפרויקט (נעשה שימוש ב-Skills הגלובליים).
+              {t.noProjectSkills}
             </p>
           ) : (
             <div className="flex flex-wrap gap-1.5" dir="ltr">
@@ -743,27 +751,27 @@ export default function ProjectArchitectureView({
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 sm:p-5">
           <h3 className="text-sm font-bold text-white flex items-center gap-2 mb-3">
             <Layers className="h-4 w-4 text-emerald-400" />
-            סשנים ישירים נוספים ({standaloneSessions.length})
+            {t.directSessionsTitle(standaloneSessions.length)}
           </h3>
           {standaloneSessions.length === 0 ? (
-            <p className="text-xs text-slate-400">כל הסשנים בפרויקט זה הפעילו תת-סוכנים.</p>
+            <p className="text-xs text-slate-400">{t.allSessionsDelegated}</p>
           ) : (
             <div className="space-y-2 max-h-64 overflow-y-auto">
               {standaloneSessions.slice(0, 8).map((s) => {
-                const t = PROVIDER_THEMES[s.provider];
+                const theme = PROVIDER_THEMES[s.provider];
                 return (
                   <button
                     key={s.id}
                     type="button"
                     onClick={() => onSelectSession(s)}
-                    className="pressable flex w-full items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-black/30 px-3 py-2 text-right text-xs hover:bg-white/[0.05]"
+                    className="pressable flex w-full items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-black/30 px-3 py-2 text-start text-xs hover:bg-white/[0.05]"
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <ProviderIcon id={s.provider} className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate text-slate-200">{s.title}</span>
                     </div>
-                    <span className={`shrink-0 font-mono text-[11px] tabular-nums ${t.metricText}`}>
-                      {s.estimatedCostUsd > 0 ? formatUsd(s.estimatedCostUsd) : `${s.toolCallsCount} כלים`}
+                    <span className={`shrink-0 font-mono text-[11px] tabular-nums ${theme.metricText}`}>
+                      {s.estimatedCostUsd > 0 ? formatUsd(s.estimatedCostUsd) : t.toolsCount(s.toolCallsCount)}
                     </span>
                   </button>
                 );

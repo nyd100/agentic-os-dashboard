@@ -16,10 +16,9 @@ import {
   Wrench,
 } from "lucide-react";
 import { ALL_PROVIDERS } from "@/lib/config";
+import { useI18n } from "@/lib/i18n";
 import type { AgentSession, AnalyticsSummary, ProviderId } from "@/lib/types";
 import { formatTokensCompact, formatUsd, PROVIDER_THEMES, ProviderIcon } from "./shared";
-
-const DAY_LABELS_HE = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 
 function heatColor(val: number, max: number): string {
   if (val <= 0) return "bg-white/[0.04]";
@@ -43,6 +42,7 @@ export default function AnalyticsView({
   enabledProviders?: ProviderId[];
   onSelectSession?: (s: AgentSession) => void;
 }) {
+  const { t, dir } = useI18n();
   const activeProviders: ProviderId[] =
     enabledProviders && enabledProviders.length > 0 ? enabledProviders : [...ALL_PROVIDERS];
   const monthlySubsUsd = Math.max(20, activeProviders.length * 20);
@@ -150,7 +150,7 @@ export default function AnalyticsView({
       const key = d.toISOString().slice(0, 10);
       days.push({
         key,
-        label: i === 0 ? "היום" : DAY_LABELS_HE[d.getDay()],
+        label: i === 0 ? t.todayLabel : t.weekdayShort[d.getDay()],
         claude: 0,
         codex: 0,
         antigravity: 0,
@@ -171,7 +171,7 @@ export default function AnalyticsView({
       bucket.totalCost += s.estimatedCostUsd || 0;
     }
     return days;
-  }, [sessions]);
+  }, [sessions, t]);
 
   const maxStackedSessions = Math.max(1, ...sevenDayStacked.map((d) => d.totalSessions));
   const roiMultiplier =
@@ -225,17 +225,17 @@ export default function AnalyticsView({
   const hotspots = analytics.errorHotspots || [];
 
   return (
-    <div className="space-y-5 sm:space-y-6 text-right" dir="rtl">
-      {/* Time-Range Filter + Export Toolbar (ccusage-inspired) */}
+    <div className="space-y-5 sm:space-y-6 text-start" dir={dir}>
+      {/* Time-Range Filter + Export Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 px-3.5 py-2.5 sm:px-4">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-300">טווח זמן:</span>
+          <span className="text-xs font-semibold text-slate-300">{t.timeRange}</span>
           <div className="inline-flex rounded-xl border border-white/10 bg-black/50 p-0.5 text-xs">
             {(
               [
-                { id: "24h", label: "24 שעות" },
-                { id: "7d", label: "7 ימים" },
-                { id: "all", label: "הכול" },
+                { id: "24h", label: t.range24h },
+                { id: "7d", label: t.range7d },
+                { id: "all", label: t.rangeAll },
               ] as const
             ).map((opt) => (
               <button
@@ -261,7 +261,7 @@ export default function AnalyticsView({
             className="pressable inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10"
           >
             <Download className="h-3.5 w-3.5 text-emerald-400" />
-            ייצוא CSV
+            {t.exportCsv}
           </button>
           <button
             type="button"
@@ -269,7 +269,7 @@ export default function AnalyticsView({
             className="pressable inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/10"
           >
             <Download className="h-3.5 w-3.5 text-blue-400" />
-            ייצוא JSON
+            {t.exportJson}
           </button>
         </div>
       </div>
@@ -281,10 +281,10 @@ export default function AnalyticsView({
           <div>
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-300">
               <Sparkles className="h-4 w-4 text-emerald-400" />
-              מחשבון ROI למנויים (מנוי קבוע מול תשלום API)
+              {t.roiTitle}
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              שווי שימוש API מוערך מול עלות מנויים חודשית משוערת (~${monthlySubsUsd}/חודש עבור {activeProviders.length} מערכות פעילות)
+              {t.roiSubtitle(monthlySubsUsd, activeProviders.length)}
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:gap-4 shrink-0">
@@ -292,19 +292,19 @@ export default function AnalyticsView({
               <div className="font-mono text-base sm:text-lg font-extrabold text-emerald-300">
                 ×{roiMultiplier}
               </div>
-              <div className="text-[10px] text-slate-400">מכפיל ערך</div>
+              <div className="text-[10px] text-slate-400">{t.roiMultiplier}</div>
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-black/35 px-3 py-2 text-center">
               <div className="font-mono text-base sm:text-lg font-extrabold text-white">
                 {formatUsd(netSavingsUsd)}
               </div>
-              <div className="text-[10px] text-slate-400">חיסכון משוער</div>
+              <div className="text-[10px] text-slate-400">{t.estSavings}</div>
             </div>
             <div className="rounded-xl border border-white/[0.07] bg-black/35 px-3 py-2 text-center">
               <div className="font-mono text-base sm:text-lg font-extrabold text-blue-300">
                 {formatUsd(viewMetrics.cacheSavingsUsd)}
               </div>
-              <div className="text-[10px] text-slate-400">חיסכון Cache</div>
+              <div className="text-[10px] text-slate-400">{t.cacheSavings}</div>
             </div>
           </div>
         </div>
@@ -315,20 +315,20 @@ export default function AnalyticsView({
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400">
             <DollarSign className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span className="truncate">שווי שימוש ({viewMetrics.sessionsCount} סשנים)</span>
+            <span className="truncate">{t.usageValueLabel(viewMetrics.sessionsCount)}</span>
           </div>
           <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
             {formatUsd(viewMetrics.cost)}
           </div>
           <div className="mt-1 text-[10px] sm:text-[11px] text-slate-400 truncate">
-            היום: {formatUsd(analytics.todayEstimatedCostUsd)} ({analytics.todaySessions})
+            {t.todayPrefix} {formatUsd(analytics.todayEstimatedCostUsd)} ({analytics.todaySessions})
           </div>
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400">
             <Cpu className="h-4 w-4 shrink-0 text-blue-400" />
-            <span className="truncate">סה״כ טוקנים</span>
+            <span className="truncate">{t.totalTokens}</span>
           </div>
           <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
             {formatTokensCompact(viewMetrics.tokens)}
@@ -342,7 +342,7 @@ export default function AnalyticsView({
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400">
             <Layers className="h-4 w-4 shrink-0 text-orange-400" />
-            <span className="truncate">יעילות Cache</span>
+            <span className="truncate">{t.cacheEfficiency}</span>
           </div>
           <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-emerald-300">
             {viewMetrics.cacheRatio}%
@@ -355,13 +355,13 @@ export default function AnalyticsView({
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400">
             <Bot className="h-4 w-4 shrink-0 text-violet-400" />
-            <span className="truncate">תת-סוכנים וכלים</span>
+            <span className="truncate">{t.subagentsAndTools}</span>
           </div>
           <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
             {viewMetrics.subagents}
           </div>
           <div className="mt-1 text-[10px] sm:text-[11px] text-slate-400 truncate">
-            {viewMetrics.toolCalls} כלים · {viewMetrics.errors} שגיאות
+            {t.toolsAndErrors(viewMetrics.toolCalls, viewMetrics.errors)}
           </div>
         </div>
       </div>
@@ -371,7 +371,7 @@ export default function AnalyticsView({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-blue-400" />
-            פעילות יומית לפי סוכן (7 ימים אחרונים)
+            {t.dailyByAgentTitle}
           </h3>
           <div className="flex flex-wrap items-center gap-3 text-[11px]">
             {activeProviders.map((pid) => (
@@ -398,7 +398,7 @@ export default function AnalyticsView({
                   <div
                     className="w-full rounded-t-lg overflow-hidden flex flex-col-reverse bg-white/[0.04]"
                     style={{ height: `${totalPct}%` }}
-                    title={`${d.key}: ${d.totalSessions} סשנים (${formatUsd(d.totalCost)})`}
+                    title={`${d.key}: ${d.totalSessions} ${t.sessionsWord} (${formatUsd(d.totalCost)})`}
                   >
                     {claudeShare > 0 && <div className="w-full bg-orange-500" style={{ height: `${claudeShare}%` }} />}
                     {codexShare > 0 && <div className="w-full bg-blue-500" style={{ height: `${codexShare}%` }} />}
@@ -439,27 +439,29 @@ export default function AnalyticsView({
                   </div>
                   <div>
                     <div className="text-sm font-bold text-white">{theme.shortName}</div>
-                    <div className="text-[11px] text-slate-400">{p.sessions} סשנים</div>
+                    <div className="text-[11px] text-slate-400">
+                      {p.sessions} {t.sessionsWord}
+                    </div>
                   </div>
                 </div>
                 <span className={`font-mono text-base font-bold ${theme.metricText}`}>
                   {formatUsd(p.estimatedCostUsd)}
                 </span>
               </div>
-              <div className="relative grid grid-cols-3 divide-x divide-x-reverse divide-white/[0.06] border-t border-white/[0.06] pt-3 text-center text-xs">
+              <div className="relative grid grid-cols-3 divide-x rtl:divide-x-reverse divide-white/[0.06] border-t border-white/[0.06] pt-3 text-center text-xs">
                 <div>
                   <div className={`font-mono font-bold ${theme.metricText}`}>{p.toolCalls}</div>
-                  <div className="text-[10px] text-slate-400">כלים</div>
+                  <div className="text-[10px] text-slate-400">{t.toolCallsLabel}</div>
                 </div>
                 <div>
                   <div className="font-mono font-bold text-white">{p.subagents}</div>
-                  <div className="text-[10px] text-slate-400">תת-סוכנים</div>
+                  <div className="text-[10px] text-slate-400">{t.subagentsWord}</div>
                 </div>
                 <div>
                   <div className="font-mono font-bold text-slate-200">
                     {formatTokensCompact(p.tokens)}
                   </div>
-                  <div className="text-[10px] text-slate-400">טוקנים</div>
+                  <div className="text-[10px] text-slate-400">{t.tokensWord}</div>
                 </div>
               </div>
             </div>
@@ -467,22 +469,22 @@ export default function AnalyticsView({
         })}
       </div>
 
-      {/* NEW: 24x7 Activity Heatmap + Error & Retry Radar */}
+      {/* 24x7 Activity Heatmap + Error & Retry Radar */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {/* 24x7 Weekly Activity Heatmap */}
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Calendar className="h-4 w-4 text-blue-400" />
-              מפת חום פעילות שבועית (24×7)
+              {t.heatmapTitle}
             </h3>
-            <span className="text-[11px] text-slate-400">שעות עומס סוכנים</span>
+            <span className="text-[11px] text-slate-400">{t.heatmapHint}</span>
           </div>
 
           {heatmap.length === 7 ? (
             <div className="overflow-x-auto no-scrollbar">
               <div className="min-w-[360px] space-y-1.5">
-                <div className="flex items-center gap-1 pr-7 text-[9px] font-mono text-slate-400" dir="ltr">
+                <div className="flex items-center gap-1 ps-7 text-[9px] font-mono text-slate-400" dir="ltr">
                   {[0, 3, 6, 9, 12, 15, 18, 21].map((h) => (
                     <span key={h} className="flex-1 text-left">
                       {String(h).padStart(2, "0")}
@@ -491,14 +493,14 @@ export default function AnalyticsView({
                 </div>
                 {heatmap.map((row, dayIdx) => (
                   <div key={dayIdx} className="flex items-center gap-1.5">
-                    <span className="w-5 shrink-0 text-[10px] font-medium text-slate-400 text-center">
-                      {DAY_LABELS_HE[dayIdx]}
+                    <span className="w-7 shrink-0 text-[10px] font-medium text-slate-400 text-center">
+                      {t.weekdayShort[dayIdx]}
                     </span>
                     <div className="flex-1 grid grid-cols-24 gap-0.5" dir="ltr">
                       {row.map((val, hr) => (
                         <div
                           key={hr}
-                          title={`יום ${DAY_LABELS_HE[dayIdx]} · ${String(hr).padStart(2, "0")}:00 — עוצמה ${val}`}
+                          title={t.heatmapTooltip(t.weekdayShort[dayIdx], String(hr).padStart(2, "0"), val)}
                           className={`h-3.5 rounded-[3px] transition-colors ${heatColor(val, maxHeat)}`}
                         />
                       ))}
@@ -509,7 +511,7 @@ export default function AnalyticsView({
             </div>
           ) : (
             <p className="text-xs text-slate-400 py-8 text-center">
-              אין מספיק נתוני שעות לבניית מפת חום.
+              {t.noHeatmapData}
             </p>
           )}
         </div>
@@ -519,16 +521,16 @@ export default function AnalyticsView({
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-rose-400" />
-              רדאר שגיאות ולופים חוזרים
+              {t.errorRadarTitle}
             </h3>
             <span className="font-mono text-[11px] text-slate-400 tabular-nums">
-              {analytics.totalErrors} שגיאות כולל
+              {t.totalErrorsCount(analytics.totalErrors)}
             </span>
           </div>
 
           {hotspots.length === 0 ? (
             <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-5 text-center text-xs text-emerald-200">
-              נקי מתקלות — לא זוהו לופים תקועים או שגיאות חריגות בסשנים האחרונים.
+              {t.noErrorsFound}
             </div>
           ) : (
             <div className="space-y-2 max-h-56 overflow-y-auto">
@@ -541,7 +543,7 @@ export default function AnalyticsView({
                     type="button"
                     disabled={!matchingSession || !onSelectSession}
                     onClick={() => matchingSession && onSelectSession?.(matchingSession)}
-                    className="pressable flex w-full items-center justify-between gap-2.5 rounded-xl border border-white/[0.07] bg-black/35 px-3 py-2.5 text-right text-xs hover:border-rose-500/35 disabled:cursor-default"
+                    className="pressable flex w-full items-center justify-between gap-2.5 rounded-xl border border-white/[0.07] bg-black/35 px-3 py-2.5 text-start text-xs hover:border-rose-500/35 disabled:cursor-default"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ProviderIcon id={h.provider} className="h-4 w-4 shrink-0" />
@@ -551,20 +553,20 @@ export default function AnalyticsView({
                           <span dir="ltr">{h.project}</span>
                           {h.repeatedTool && (
                             <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-amber-300" dir="ltr">
-                              לופ: {h.repeatedTool}
+                              {t.loopPrefix} {h.repeatedTool}
                             </span>
                           )}
                         </div>
                       </div>
                     </div>
-                    <div className="shrink-0 text-left font-mono tabular-nums">
+                    <div className="shrink-0 text-end font-mono tabular-nums">
                       {h.errorCount > 0 ? (
                         <div className="inline-flex items-center gap-1 text-rose-300 font-bold">
                           <AlertTriangle className="h-3 w-3" />
                           {h.errorCount} ({h.errorRatePct}%)
                         </div>
                       ) : (
-                        <span className={`text-[11px] ${theme.metricText}`}>עומס כלים</span>
+                        <span className={`text-[11px] ${theme.metricText}`}>{t.highToolLoad}</span>
                       )}
                     </div>
                   </button>
@@ -581,15 +583,15 @@ export default function AnalyticsView({
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <BarChart3 className="h-4 w-4 text-blue-400" />
-              פעילות יומית
+              {t.dailyActivityTitle}
             </h3>
             <span className="text-[11px] text-slate-400">
-              {analytics.dailyActivity.length} ימים פעילים
+              {t.activeDaysCount(analytics.dailyActivity.length)}
             </span>
           </div>
 
           {analytics.dailyActivity.length === 0 ? (
-            <p className="text-xs text-slate-400 py-8 text-center">אין נתוני פעילות יומית</p>
+            <p className="text-xs text-slate-400 py-8 text-center">{t.noDailyData}</p>
           ) : (
             <div className="overflow-x-auto no-scrollbar pb-1">
               <div className="flex items-end gap-2 h-48 pt-6 min-w-[300px]">
@@ -609,7 +611,7 @@ export default function AnalyticsView({
                       <div className="pointer-events-none absolute -top-10 z-10 hidden whitespace-nowrap rounded-lg border border-white/15 bg-zinc-950 px-2.5 py-1.5 text-[10px] text-zinc-200 shadow-xl group-hover:block">
                         <div className="font-mono font-semibold text-white">{day.date}</div>
                         <div>
-                          {day.sessions} סשנים · {day.toolCalls} כלים · {formatUsd(day.costUsd)}
+                          {day.sessions} {t.sessionsWord} · {t.toolsCount(day.toolCalls)} · {formatUsd(day.costUsd)}
                         </div>
                       </div>
                       <div
@@ -632,10 +634,10 @@ export default function AnalyticsView({
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Wrench className="h-4 w-4 text-orange-400" />
-              הכלים הכי פעילים (Tool Leaderboard)
+              {t.topToolsTitle}
             </h3>
             <span className="text-[11px] text-slate-400 tabular-nums">
-              {analytics.totalToolCalls} קריאות
+              {t.callsCount(analytics.totalToolCalls)}
             </span>
           </div>
 
@@ -656,7 +658,7 @@ export default function AnalyticsView({
                   <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
                     <div
                       className={`h-full w-full rounded-full gpu-bar-fill ${
-                        theme?.barClass || "bg-gradient-to-l from-blue-500 to-sky-400"
+                        theme?.barClass || "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-blue-500 to-sky-400"
                       }`}
                       style={{ transform: `scaleX(${scaleX})` }}
                     />
@@ -671,7 +673,7 @@ export default function AnalyticsView({
       {/* Model Breakdown */}
       {analytics.byModel.length > 0 && (
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 sm:p-5">
-          <h3 className="text-sm font-bold text-white mb-4">פירוט לפי מודל</h3>
+          <h3 className="text-sm font-bold text-white mb-4">{t.byModelTitle}</h3>
 
           <div className="space-y-2.5 sm:hidden tabular-nums">
             {analytics.byModel.map((m) => {
@@ -693,9 +695,9 @@ export default function AnalyticsView({
                     {m.model}
                   </div>
                   <div className="mt-1.5 flex items-center gap-3 text-[11px] text-slate-400 font-mono">
-                    <span>{m.sessions} סשנים</span>
+                    <span>{m.sessions} {t.sessionsWord}</span>
                     <span>•</span>
-                    <span>{formatTokensCompact(m.tokens)} טוקנים</span>
+                    <span>{formatTokensCompact(m.tokens)} {t.tokensWord}</span>
                   </div>
                 </div>
               );
@@ -703,14 +705,14 @@ export default function AnalyticsView({
           </div>
 
           <div className="hidden sm:block overflow-x-auto tabular-nums">
-            <table className="w-full text-right text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b border-white/[0.08] text-slate-400">
-                  <th className="pb-2.5 font-medium">מודל</th>
-                  <th className="pb-2.5 font-medium">ספק</th>
-                  <th className="pb-2.5 font-medium">סשנים</th>
-                  <th className="pb-2.5 font-medium">טוקנים</th>
-                  <th className="pb-2.5 font-medium">שווי עלות</th>
+                  <th className="pb-2.5 font-medium">{t.colModel}</th>
+                  <th className="pb-2.5 font-medium">{t.colProvider}</th>
+                  <th className="pb-2.5 font-medium">{t.colSessions}</th>
+                  <th className="pb-2.5 font-medium">{t.colTokens}</th>
+                  <th className="pb-2.5 font-medium">{t.colCost}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.05]">

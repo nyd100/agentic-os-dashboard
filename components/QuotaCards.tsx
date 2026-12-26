@@ -2,14 +2,13 @@
 
 import React from "react";
 import { AlertTriangle, Clock, Coins, Flame, TrendingUp } from "lucide-react";
+import { formatCountdown, formatResetExact, localizeHint, useI18n } from "@/lib/i18n";
 import type { HistoryPoint, ProviderId, ProviderSnapshot, QuotaBucket, QuotaGroup } from "@/lib/types";
 import {
   CircularGauge,
   CopyCommandChip,
   DisplayMode,
-  formatCountdownHe,
   formatPercent,
-  formatResetExactHe,
   PROVIDER_THEMES,
   ProviderIcon,
   Sparkline,
@@ -81,12 +80,13 @@ function FlatQuotaRow({
   displayMode: DisplayMode;
   nowMs: number;
 }) {
+  const { t, locale } = useI18n();
   const theme = PROVIDER_THEMES[providerId];
 
   if (!bucket) {
     return (
       <div className="py-2.5 text-xs text-slate-400">
-        {title}: אין נתונים זמינים
+        {t.noQuotaData(title)}
       </div>
     );
   }
@@ -94,9 +94,9 @@ function FlatQuotaRow({
   const shownPercent = displayMode === "used" ? bucket.usedPercent : bucket.remainingPercent;
   const secondaryLabel =
     displayMode === "used"
-      ? `נותר ${formatPercent(bucket.remainingPercent)}`
-      : `בשימוש ${formatPercent(bucket.usedPercent)}`;
-  const exactReset = formatResetExactHe(bucket.resetsAt);
+      ? `${t.remainingWord} ${formatPercent(bucket.remainingPercent)}`
+      : `${t.usedWord} ${formatPercent(bucket.usedPercent)}`;
+  const exactReset = formatResetExact(bucket.resetsAt, locale);
   const isNearLimit = bucket.usedPercent >= 85;
   const scaleX = Math.max(shownPercent > 0 ? 0.02 : 0, Math.min(1, shownPercent / 100));
 
@@ -108,7 +108,7 @@ function FlatQuotaRow({
           <span className="text-[11px] text-slate-400 tabular-nums">({secondaryLabel})</span>
           {isNearLimit && (
             <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
-              קרוב למגבלה
+              {t.nearLimit}
             </span>
           )}
         </div>
@@ -128,7 +128,7 @@ function FlatQuotaRow({
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-slate-400">
         <span className="inline-flex items-center gap-1.5">
           <Clock className="h-3 w-3 shrink-0 text-slate-400" />
-          <span className="tabular-nums">{formatCountdownHe(bucket.resetsAt, nowMs)}</span>
+          <span className="tabular-nums">{formatCountdown(bucket.resetsAt, nowMs, locale)}</span>
         </span>
         {exactReset && (
           <span className="font-mono text-[11px] text-slate-400 tabular-nums" dir="ltr">
@@ -153,6 +153,7 @@ export function ProviderQuotaCard({
   sparklineValues: Array<number | null>;
   burnRate: BurnRateInfo | null;
 }) {
+  const { t, locale } = useI18n();
   const theme = PROVIDER_THEMES[provider.provider];
   const hasMultipleGroups = Array.isArray(provider.groups) && provider.groups.length > 0;
   // For Google Antigravity, always display Google's Gemini Models in the primary top gauges
@@ -207,11 +208,13 @@ export function ProviderQuotaCard({
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-400" />
               <div className="text-xs text-zinc-200 leading-relaxed min-w-0">
                 <p className="font-semibold text-orange-200">
-                  {provider.status === "signed_out"
-                    ? "החשבון מנותק כרגע במחשב המקומי"
-                    : "שגיאה בקריאת המכסה"}
+                  {provider.status === "signed_out" ? t.signedOutTitle : t.errorTitle}
                 </p>
-                {provider.hint && <p className="mt-1 text-slate-300">{provider.hint}</p>}
+                {provider.hint && (
+                  <p className="mt-1 text-slate-300">
+                    {localizeHint(provider.hint, provider.provider, locale)}
+                  </p>
+                )}
                 {provider.error && (
                   <p
                     className="mt-2 rounded-lg bg-black/40 p-2 font-mono text-[11px] text-rose-300 break-all"
@@ -232,8 +235,8 @@ export function ProviderQuotaCard({
         ) : (
           <>
             {/* Dual Radial Gauges — clean hairline split, no inner boxes */}
-            <div className="grid grid-cols-2 divide-x divide-x-reverse divide-white/[0.06] py-4">
-              <div className="flex flex-col items-center justify-center pl-2">
+            <div className="grid grid-cols-2 divide-x rtl:divide-x-reverse divide-white/[0.06] py-4">
+              <div className="flex flex-col items-center justify-center pe-2">
                 <CircularGauge
                   usedPercent={primaryFiveHour?.usedPercent ?? 0}
                   remainingPercent={primaryFiveHour?.remainingPercent ?? 100}
@@ -243,10 +246,14 @@ export function ProviderQuotaCard({
                   size={84}
                 />
                 <span className="mt-2 text-xs font-medium text-slate-300">
-                  {provider.provider === "antigravity" ? "5 שעות · Gemini" : "חלון 5 שעות"}
+                  {provider.provider === "antigravity"
+                    ? t.window5hGemini
+                    : provider.provider === "cursor"
+                      ? t.windowMonthly
+                      : t.window5h}
                 </span>
               </div>
-              <div className="flex flex-col items-center justify-center pr-2">
+              <div className="flex flex-col items-center justify-center ps-2">
                 <CircularGauge
                   usedPercent={primaryWeekly?.usedPercent ?? 0}
                   remainingPercent={primaryWeekly?.remainingPercent ?? 100}
@@ -256,7 +263,11 @@ export function ProviderQuotaCard({
                   size={84}
                 />
                 <span className="mt-2 text-xs font-medium text-slate-300">
-                  {provider.provider === "antigravity" ? "שבועי · Gemini" : "מגבלה שבועית"}
+                  {provider.provider === "antigravity"
+                    ? t.windowWeeklyGemini
+                    : provider.provider === "cursor"
+                      ? t.windowRequests
+                      : t.windowWeekly}
                 </span>
               </div>
             </div>
@@ -280,14 +291,14 @@ export function ProviderQuotaCard({
                       )}
                     </div>
                     <FlatQuotaRow
-                      title="חלון 5 שעות"
+                      title={t.window5h}
                       bucket={group.fiveHour}
                       providerId={provider.provider}
                       displayMode={displayMode}
                       nowMs={nowMs}
                     />
                     <FlatQuotaRow
-                      title="מגבלה שבועית"
+                      title={t.windowWeekly}
                       bucket={group.weekly}
                       providerId={provider.provider}
                       displayMode={displayMode}
@@ -299,14 +310,14 @@ export function ProviderQuotaCard({
             ) : (
               <div className="divide-y divide-white/[0.05] py-1">
                 <FlatQuotaRow
-                  title="מגבלת 5 שעות"
+                  title={provider.provider === "cursor" ? t.windowMonthly : t.window5hShort}
                   bucket={provider.fiveHour}
                   providerId={provider.provider}
                   displayMode={displayMode}
                   nowMs={nowMs}
                 />
                 <FlatQuotaRow
-                  title="מגבלה שבועית (7 ימים)"
+                  title={provider.provider === "cursor" ? t.windowRequests : t.windowWeekly7d}
                   bucket={provider.weekly}
                   providerId={provider.provider}
                   displayMode={displayMode}
@@ -316,7 +327,7 @@ export function ProviderQuotaCard({
                 {provider.breakdowns && provider.breakdowns.length > 0 && (
                   <div className="pt-2.5 pb-1">
                     <div className="text-[11px] font-medium text-slate-400 mb-1">
-                      פירוט לפי מודלים
+                      {t.modelBreakdown}
                     </div>
                     {provider.breakdowns.map((b) => (
                       <FlatQuotaRow
@@ -347,7 +358,7 @@ export function ProviderQuotaCard({
                     ) : (
                       <TrendingUp className={`h-3.5 w-3.5 ${theme.metricText}`} />
                     )}
-                    <span>קצב שריפה (5h)</span>
+                    <span>{t.burnRate5h}</span>
                   </span>
                   <span
                     className={`font-mono text-[11px] font-semibold tabular-nums ${
@@ -355,10 +366,10 @@ export function ProviderQuotaCard({
                     }`}
                   >
                     {burnRate.ratePerHour === 0
-                      ? "יציב (0%/שעה)"
+                      ? t.burnRateStable
                       : burnRate.willHitBeforeReset && burnRate.etaExhaustHours !== null
-                        ? `${burnRate.ratePerHour}%/ש׳ · יסתיים בעוד ~${burnRate.etaExhaustHours}ש׳`
-                        : `${burnRate.ratePerHour}%/ש׳ · יספיק עד האיפוס`}
+                        ? t.burnRateExhaust(burnRate.ratePerHour, burnRate.etaExhaustHours)
+                        : t.burnRateSafe(burnRate.ratePerHour)}
                   </span>
                 </div>
               )}
@@ -367,7 +378,7 @@ export function ProviderQuotaCard({
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="inline-flex items-center gap-1.5 text-slate-400">
                     <Coins className={`h-3.5 w-3.5 ${theme.metricText}`} />
-                    <span>יתרת קרדיטים / Resets</span>
+                    <span>{t.creditsBalance}</span>
                   </span>
                   <span
                     className={`font-mono font-bold tabular-nums ${
@@ -382,7 +393,7 @@ export function ProviderQuotaCard({
               <Sparkline
                 values={sparklineValues}
                 color={theme.accentHex}
-                label="מגמת 5 שעות"
+                label={t.trend5h}
               />
             </div>
           </>

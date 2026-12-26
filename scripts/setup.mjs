@@ -100,6 +100,7 @@ async function main() {
   const existing = readExistingEnv();
 
   let appName = args.name || existing.get("NEXT_PUBLIC_APP_NAME") || "Agentic OS";
+  let defaultLocale = (args.locale || existing.get("NEXT_PUBLIC_DEFAULT_LOCALE") || "en").toLowerCase() === "he" ? "he" : "en";
   let providersRaw = args.providers || "";
   let emailRaw = args.email || existing.get("ALLOWED_EMAIL") || "";
   let appUrl = args.url || existing.get("DASHBOARD_SYNC_URL") || "";
@@ -170,6 +171,7 @@ async function main() {
   const nextEnv = new Map(existing);
   nextEnv.set("NEXT_PUBLIC_APP_NAME", appName);
   nextEnv.set("NEXT_PUBLIC_APP_SUBTITLE", existing.get("NEXT_PUBLIC_APP_SUBTITLE") || "AI Agent Control Plane");
+  nextEnv.set("NEXT_PUBLIC_DEFAULT_LOCALE", defaultLocale);
   nextEnv.set("ENABLED_PROVIDERS", enabledProviders.join(","));
   nextEnv.set("NEXT_PUBLIC_ENABLED_PROVIDERS", enabledProviders.join(","));
   if (emails.length > 0) nextEnv.set("ALLOWED_EMAIL", emails.join(","));

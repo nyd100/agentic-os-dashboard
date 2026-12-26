@@ -2,8 +2,9 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, ExternalLink, RefreshCw } from "lucide-react";
+import { AlertTriangle, ExternalLink, Languages, RefreshCw } from "lucide-react";
 import { ProviderIcon } from "@/components/shared";
+import { formatShortReset, useI18n } from "@/lib/i18n";
 import type { ProviderId } from "@/lib/types";
 
 interface ProviderWidgetData {
@@ -30,16 +31,6 @@ interface WidgetPayload {
   cursor?: ProviderWidgetData;
 }
 
-function formatShortResetHe(raw: string | null | undefined): string {
-  if (!raw || raw === "—") return "פנוי";
-  return raw
-    .replace("d ", "י׳ ")
-    .replace("h ", "ש׳ ")
-    .replace(/d$/, "י׳")
-    .replace(/h$/, "ש׳")
-    .replace(/m$/, "ד׳");
-}
-
 function MiniDial({
   percent,
   label,
@@ -53,6 +44,7 @@ function MiniDial({
   strokeHex: string;
   textClass: string;
 }) {
+  const { locale } = useI18n();
   const size = 48;
   const strokeWidth = 5;
   const r = (size - strokeWidth) / 2;
@@ -91,13 +83,14 @@ function MiniDial({
       </div>
       <span className="mt-1 text-[10px] font-medium text-slate-300">{label}</span>
       <span className="text-[9px] font-mono text-slate-400 tabular-nums">
-        {formatShortResetHe(resetIn)}
+        {formatShortReset(resetIn, locale)}
       </span>
     </div>
   );
 }
 
 function WidgetInner() {
+  const { t, locale, dir, toggleLocale } = useI18n();
   const params = useSearchParams();
   const token = params.get("token") || "";
   const [data, setData] = useState<WidgetPayload | null>(null);
@@ -111,16 +104,16 @@ function WidgetInner() {
       if (token) headers["Authorization"] = `Bearer ${token}`;
       const res = await fetch("/api/widget", { cache: "no-store", headers });
       if (!res.ok) {
-        throw new Error(res.status === 401 ? "טוקן ווידג׳ט חסר או שגוי" : `HTTP ${res.status}`);
+        throw new Error(res.status === 401 ? t.widgetTokenInvalid : `HTTP ${res.status}`);
       }
       setData((await res.json()) as WidgetPayload);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "שגיאת טעינה");
+      setError(e instanceof Error ? e.message : t.widgetLoadError);
     } finally {
       setSpinning(false);
     }
-  }, [token]);
+  }, [token, t]);
 
   useEffect(() => {
     load();
@@ -155,10 +148,10 @@ function WidgetInner() {
       titleClass: "text-orange-300",
       p5h: data.claude.fiveHourUsed,
       r5h: data.claude.fiveHourResetIn,
-      l5h: "5 שעות",
+      l5h: locale === "he" ? "5 שעות" : "5h",
       p7d: data.claude.weeklyUsed,
       r7d: data.claude.weeklyResetIn,
-      l7d: "שבועי",
+      l7d: locale === "he" ? "שבועי" : "Weekly",
       stroke1: "#F97316",
       stroke2: "#FB923C",
       txt1: "text-orange-300",
@@ -174,10 +167,10 @@ function WidgetInner() {
       titleClass: "text-blue-300",
       p5h: data.codex.fiveHourUsed,
       r5h: data.codex.fiveHourResetIn,
-      l5h: "5 שעות",
+      l5h: locale === "he" ? "5 שעות" : "5h",
       p7d: data.codex.weeklyUsed,
       r7d: data.codex.weeklyResetIn,
-      l7d: "שבועי",
+      l7d: locale === "he" ? "שבועי" : "Weekly",
       stroke1: "#3B82F6",
       stroke2: "#60A5FA",
       txt1: "text-blue-300",
@@ -193,10 +186,10 @@ function WidgetInner() {
       titleClass: "text-emerald-300",
       p5h: data.antigravity.gemini5hUsed,
       r5h: data.antigravity.gemini5hResetIn,
-      l5h: "5 שעות",
+      l5h: locale === "he" ? "5 שעות" : "5h",
       p7d: data.antigravity.geminiWeeklyUsed ?? data.antigravity.weeklyPeakUsed ?? 0,
       r7d: data.antigravity.geminiWeeklyResetIn || "—",
-      l7d: "שבועי",
+      l7d: locale === "he" ? "שבועי" : "Weekly",
       stroke1: "#10B981",
       stroke2: "#34D399",
       txt1: "text-emerald-300",
@@ -212,10 +205,10 @@ function WidgetInner() {
       titleClass: "text-violet-300",
       p5h: data.cursor.fiveHourUsed,
       r5h: data.cursor.fiveHourResetIn,
-      l5h: "חודשי",
+      l5h: t.windowMonthly,
       p7d: data.cursor.weeklyUsed,
       r7d: data.cursor.weeklyResetIn,
-      l7d: "בקשות",
+      l7d: t.windowRequests,
       stroke1: "#8B5CF6",
       stroke2: "#A78BFA",
       txt1: "text-violet-300",
@@ -224,10 +217,16 @@ function WidgetInner() {
   }
 
   const gridClass =
-    cards.length >= 4 ? "grid-cols-2 sm:grid-cols-4" : cards.length === 2 ? "grid-cols-2" : cards.length === 1 ? "grid-cols-1" : "grid-cols-3";
+    cards.length >= 4
+      ? "grid-cols-2 sm:grid-cols-4"
+      : cards.length === 2
+        ? "grid-cols-2"
+        : cards.length === 1
+          ? "grid-cols-1"
+          : "grid-cols-3";
 
   return (
-    <div className="min-h-screen w-full bg-[#06070b] p-2.5 flex items-center justify-center">
+    <div dir={dir} className="min-h-screen w-full bg-[#06070b] p-2.5 flex items-center justify-center">
       <div className="w-full max-w-[460px] rounded-[26px] border border-white/[0.12] bg-gradient-to-b from-[#111522] to-[#0b0e17] p-3.5 shadow-2xl">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 min-w-0">
@@ -239,13 +238,27 @@ function WidgetInner() {
           <div className="flex items-center gap-1.5 shrink-0">
             {data && (
               <span className="font-mono text-[10px] text-slate-400 tabular-nums">
-                {data.staleMinutes <= 1 ? "עכשיו" : `${data.staleMinutes}ד׳`}
+                {data.staleMinutes <= 1
+                  ? t.widgetNow
+                  : locale === "he"
+                    ? `${data.staleMinutes}ד׳`
+                    : `${data.staleMinutes}m`}
               </span>
             )}
             <button
               type="button"
+              onClick={toggleLocale}
+              title={t.langSwitchTitle}
+              aria-label={t.langSwitchTitle}
+              className="pressable inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-1 text-[10px] font-semibold text-slate-300"
+            >
+              <Languages className="h-3 w-3" />
+              <span>{t.langSwitchLabel}</span>
+            </button>
+            <button
+              type="button"
               onClick={load}
-              aria-label="רענן"
+              aria-label={t.refresh}
               className="pressable rounded-full bg-white/[0.08] p-1.5 text-slate-300"
             >
               <RefreshCw className={`h-3 w-3 ${spinning ? "animate-spin" : ""}`} />
@@ -254,7 +267,7 @@ function WidgetInner() {
               href="/"
               target="_blank"
               rel="noreferrer"
-              aria-label="פתח דשבורד"
+              aria-label={t.widgetOpenDashboard}
               className="pressable rounded-full bg-white/[0.08] p-1.5 text-slate-300"
             >
               <ExternalLink className="h-3 w-3" />
@@ -309,15 +322,18 @@ function WidgetInner() {
   );
 }
 
+function WidgetLoadingFallback() {
+  const { t } = useI18n();
+  return (
+    <div className="min-h-screen w-full bg-[#06070b] flex items-center justify-center text-xs text-slate-400">
+      {t.widgetLoading}
+    </div>
+  );
+}
+
 export default function WidgetPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen w-full bg-[#06070b] flex items-center justify-center text-xs text-slate-400">
-          טוען ווידג׳ט...
-        </div>
-      }
-    >
+    <Suspense fallback={<WidgetLoadingFallback />}>
       <WidgetInner />
     </Suspense>
   );

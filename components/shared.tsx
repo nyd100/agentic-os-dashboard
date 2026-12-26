@@ -10,6 +10,7 @@ import {
   Loader2,
   WifiOff,
 } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 import type { ProviderId, ProviderSnapshot, SessionLane } from "@/lib/types";
 
 export type DisplayMode = "used" | "remaining";
@@ -33,7 +34,7 @@ export interface ProviderTheme {
 export const PROVIDER_THEMES: Record<ProviderId, ProviderTheme> = {
   claude: {
     accentHex: "#F97316",
-    barClass: "bg-gradient-to-l from-orange-500 to-amber-400",
+    barClass: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-orange-500 to-amber-400",
     metricText: "text-orange-400",
     badgeBg: "bg-orange-500/15 border-orange-500/35",
     badgeText: "text-orange-300",
@@ -46,7 +47,7 @@ export const PROVIDER_THEMES: Record<ProviderId, ProviderTheme> = {
   },
   codex: {
     accentHex: "#3B82F6",
-    barClass: "bg-gradient-to-l from-blue-500 to-sky-400",
+    barClass: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-blue-500 to-sky-400",
     metricText: "text-blue-400",
     badgeBg: "bg-blue-500/15 border-blue-500/35",
     badgeText: "text-blue-300",
@@ -59,7 +60,7 @@ export const PROVIDER_THEMES: Record<ProviderId, ProviderTheme> = {
   },
   antigravity: {
     accentHex: "#10B981",
-    barClass: "bg-gradient-to-l from-emerald-500 to-green-400",
+    barClass: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-emerald-500 to-green-400",
     metricText: "text-emerald-400",
     badgeBg: "bg-emerald-500/15 border-emerald-500/35",
     badgeText: "text-emerald-300",
@@ -72,7 +73,7 @@ export const PROVIDER_THEMES: Record<ProviderId, ProviderTheme> = {
   },
   cursor: {
     accentHex: "#8B5CF6",
-    barClass: "bg-gradient-to-l from-violet-500 to-purple-400",
+    barClass: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-violet-500 to-purple-400",
     metricText: "text-violet-400",
     badgeBg: "bg-violet-500/15 border-violet-500/35",
     badgeText: "text-violet-300",
@@ -201,11 +202,12 @@ export function ProviderIcon({ id, className = "h-4 w-4" }: { id: ProviderId; cl
 }
 
 export function StatusBadge({ status }: { status: ProviderSnapshot["status"] }) {
+  const { t } = useI18n();
   if (status === "ok") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 shrink-0">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-        מחובר
+        {t.statusOk}
       </span>
     );
   }
@@ -213,24 +215,25 @@ export function StatusBadge({ status }: { status: ProviderSnapshot["status"] }) 
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 shrink-0">
         <WifiOff className="h-3 w-3" />
-        מנותק
+        {t.statusSignedOut}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/25 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-medium text-rose-300 shrink-0">
       <AlertTriangle className="h-3 w-3" />
-      שגיאה
+      {t.statusError}
     </span>
   );
 }
 
 export function LaneBadge({ lane }: { lane: SessionLane }) {
+  const { t } = useI18n();
   if (lane === "active") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300 shrink-0">
         <Loader2 className="h-3 w-3 animate-spin" />
-        פעיל
+        {t.laneActive}
       </span>
     );
   }
@@ -238,7 +241,7 @@ export function LaneBadge({ lane }: { lane: SessionLane }) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300 shrink-0">
         <Clock className="h-3 w-3" />
-        ממתין
+        {t.laneWaiting}
       </span>
     );
   }
@@ -246,14 +249,14 @@ export function LaneBadge({ lane }: { lane: SessionLane }) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[11px] font-medium text-rose-300 shrink-0">
         <AlertTriangle className="h-3 w-3" />
-        תשומת לב
+        {t.laneAttention}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium text-zinc-400 shrink-0">
       <CheckCircle2 className="h-3 w-3" />
-      הושלם
+      {t.laneCompleted}
     </span>
   );
 }
@@ -273,6 +276,7 @@ export function CircularGauge({
   textClass?: string;
   size?: number;
 }) {
+  const { t } = useI18n();
   const strokeWidth = 7;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -312,7 +316,7 @@ export function CircularGauge({
           {formatPercent(shownValue)}
         </span>
         <span className="text-[10px] text-zinc-400">
-          {displayMode === "used" ? "בשימוש" : "נותר"}
+          {displayMode === "used" ? t.usedWord : t.remainingWord}
         </span>
       </div>
     </div>
@@ -328,6 +332,7 @@ export function Sparkline({
   color: string;
   label: string;
 }) {
+  const { t } = useI18n();
   const nums = values.filter((v): v is number => typeof v === "number");
   if (nums.length < 2) return null;
 
@@ -346,7 +351,7 @@ export function Sparkline({
     <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-black/30 px-3 py-2">
       <div className="text-[11px] text-zinc-400 min-w-0">
         <div className="truncate">{label}</div>
-        <div className="text-[10px] text-zinc-500">{nums.length} דגימות</div>
+        <div className="text-[10px] text-zinc-500">{t.samplesCount(nums.length)}</div>
       </div>
       <svg
         width={w}

@@ -12,8 +12,9 @@ import {
   Terminal,
   Timer,
 } from "lucide-react";
+import { formatRelativeAgo, useI18n } from "@/lib/i18n";
 import type { LiveProcess, SystemTelemetry } from "@/lib/types";
-import { CopyCommandChip, formatRelativeAgoHe } from "./shared";
+import { CopyCommandChip } from "./shared";
 
 const CATEGORY_STYLES: Record<
   LiveProcess["category"],
@@ -21,22 +22,22 @@ const CATEGORY_STYLES: Record<
 > = {
   claude: {
     badge: "bg-orange-500/15 text-orange-300 border-orange-500/35",
-    bar: "bg-gradient-to-l from-orange-500 to-amber-400",
+    bar: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-orange-500 to-amber-400",
     text: "text-orange-300",
   },
   codex: {
     badge: "bg-blue-500/15 text-blue-300 border-blue-500/35",
-    bar: "bg-gradient-to-l from-blue-500 to-sky-400",
+    bar: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-blue-500 to-sky-400",
     text: "text-blue-300",
   },
   antigravity: {
     badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35",
-    bar: "bg-gradient-to-l from-emerald-500 to-green-400",
+    bar: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-emerald-500 to-green-400",
     text: "text-emerald-300",
   },
   cursor: {
     badge: "bg-violet-500/15 text-violet-300 border-violet-500/35",
-    bar: "bg-gradient-to-l from-violet-500 to-purple-400",
+    bar: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-violet-500 to-purple-400",
     text: "text-violet-300",
   },
   ollama: {
@@ -70,30 +71,31 @@ export default function SystemView({
   updatedAt: string;
   nowMs: number;
 }) {
+  const { t, locale, dir } = useI18n();
   const maxMem = Math.max(100, ...system.processes.map((p) => p.memoryMb));
   const automations = system.automations || [];
   const mcpServers = system.mcpServers || [];
   const plugins = system.enabledPlugins || [];
 
   return (
-    <div className="space-y-5 sm:space-y-6 text-right" dir="rtl">
+    <div className="space-y-5 sm:space-y-6 text-start" dir={dir}>
       {/* System Health Cards */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4 tabular-nums">
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400">
             <Activity className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span className="truncate">תהליכי סוכנים</span>
+            <span className="truncate">{t.sysProcesses}</span>
           </div>
           <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
             {system.processes.length}
           </div>
-          <div className="mt-1 text-[10px] sm:text-[11px] text-slate-400">פעילים כרגע</div>
+          <div className="mt-1 text-[10px] sm:text-[11px] text-slate-400">{t.sysActiveNow}</div>
         </div>
 
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400">
             <HardDrive className="h-4 w-4 shrink-0 text-blue-400" />
-            <span className="truncate">זיכרון RAM</span>
+            <span className="truncate">{t.sysRam}</span>
           </div>
           <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
             {system.memoryUsedPct}%
@@ -106,7 +108,7 @@ export default function SystemView({
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400">
             <Cpu className="h-4 w-4 shrink-0 text-orange-400" />
-            <span className="truncate">ליבות מעבד</span>
+            <span className="truncate">{t.sysCpuCores}</span>
           </div>
           <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
             {system.cpuCount}
@@ -119,29 +121,29 @@ export default function SystemView({
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
           <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400">
             <Clock className="h-4 w-4 shrink-0 text-amber-400" />
-            <span className="truncate">זמן פעילות</span>
+            <span className="truncate">{t.sysUptime}</span>
           </div>
           <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
             {system.uptimeHours}h
           </div>
           <div className="mt-1 text-[10px] sm:text-[11px] text-slate-400 truncate">
-            סונכרן {formatRelativeAgoHe(updatedAt, nowMs)}
+            {t.sysSynced} {formatRelativeAgo(updatedAt, nowMs, locale)}
           </div>
         </div>
       </div>
 
-      {/* NEW: Automations & MCP Servers Registry */}
+      {/* Automations & MCP Servers Registry */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {/* Scheduled Automations */}
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-3.5">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Timer className="h-4 w-4 text-blue-400" />
-              אוטומציות ומשימות מתוזמנות ({automations.length})
+              {t.sysAutomationsTitle(automations.length)}
             </h3>
           </div>
           {automations.length === 0 ? (
-            <p className="text-xs text-slate-400">לא נמצאו משימות מתוזמנות.</p>
+            <p className="text-xs text-slate-400">{t.sysNoAutomations}</p>
           ) : (
             <div className="divide-y divide-white/[0.06]">
               {automations.map((a) => (
@@ -158,7 +160,7 @@ export default function SystemView({
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      פעיל
+                      {t.sysActiveBadge}
                     </span>
                   </div>
                 </div>
@@ -173,11 +175,11 @@ export default function SystemView({
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <Plug className="h-4 w-4 text-cyan-400" />
-                שרתי MCP מוגדרים ופעילים ({mcpServers.length})
+                {t.sysMcpTitle(mcpServers.length)}
               </h3>
             </div>
             {mcpServers.length === 0 ? (
-              <p className="text-xs text-slate-400">לא זוהו שרתי MCP.</p>
+              <p className="text-xs text-slate-400">{t.sysNoMcp}</p>
             ) : (
               <div className="flex flex-wrap gap-1.5" dir="ltr">
                 {mcpServers.map((m) => {
@@ -211,7 +213,7 @@ export default function SystemView({
             <div className="border-t border-white/[0.07] pt-3.5">
               <h4 className="text-xs font-bold text-slate-200 flex items-center gap-1.5 mb-2.5">
                 <Puzzle className="h-3.5 w-3.5 text-orange-400" />
-                פלאגינים פעילים ב-Claude ({plugins.length})
+                {t.sysPluginsTitle(plugins.length)}
               </h4>
               <div className="flex flex-wrap gap-1.5" dir="ltr">
                 {plugins.map((pl) => (
@@ -233,14 +235,14 @@ export default function SystemView({
         <div className="flex items-center justify-between gap-2 mb-4">
           <h3 className="text-sm font-bold text-white flex items-center gap-2">
             <Server className="h-4 w-4 shrink-0 text-emerald-400" />
-            תהליכי סוכנים ושרתי MCP פעילים
+            {t.sysLiveProcsTitle}
           </h3>
-          <span className="text-[11px] text-slate-400 shrink-0">לפי צריכת זיכרון</span>
+          <span className="text-[11px] text-slate-400 shrink-0">{t.sysByMemory}</span>
         </div>
 
         {system.processes.length === 0 ? (
           <div className="py-10 text-center text-xs text-slate-400">
-            לא זוהו תהליכי סוכנים פעילים ברגע הסנכרון האחרון.
+            {t.sysNoProcs}
           </div>
         ) : (
           <>
@@ -271,7 +273,7 @@ export default function SystemView({
                         {proc.memoryMb} MB
                       </span>
                       <span className="text-slate-400">
-                        {proc.startedAt ? formatRelativeAgoHe(proc.startedAt, nowMs) : "—"}
+                        {proc.startedAt ? formatRelativeAgo(proc.startedAt, nowMs, locale) : "—"}
                       </span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
@@ -286,14 +288,14 @@ export default function SystemView({
             </div>
 
             <div className="hidden sm:block overflow-x-auto tabular-nums">
-              <table className="w-full text-right text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-white/[0.08] text-slate-400">
-                    <th className="pb-2.5 font-medium">תהליך / שירות</th>
-                    <th className="pb-2.5 font-medium">קטגוריה</th>
+                    <th className="pb-2.5 font-medium">{t.sysColProc}</th>
+                    <th className="pb-2.5 font-medium">{t.sysColCat}</th>
                     <th className="pb-2.5 font-medium">PID</th>
-                    <th className="pb-2.5 font-medium">זיכרון (RAM)</th>
-                    <th className="pb-2.5 font-medium">הופעל</th>
+                    <th className="pb-2.5 font-medium">{t.sysColRam}</th>
+                    <th className="pb-2.5 font-medium">{t.sysColStarted}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05]">
@@ -330,7 +332,7 @@ export default function SystemView({
                           </div>
                         </td>
                         <td className="py-2.5 text-slate-300">
-                          {proc.startedAt ? formatRelativeAgoHe(proc.startedAt, nowMs) : "—"}
+                          {proc.startedAt ? formatRelativeAgo(proc.startedAt, nowMs, locale) : "—"}
                         </td>
                       </tr>
                     );
@@ -346,13 +348,13 @@ export default function SystemView({
       <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 sm:p-5">
         <h3 className="text-sm font-bold text-white flex items-center gap-2 mb-2">
           <Terminal className="h-4 w-4 shrink-0 text-blue-400" />
-          שליטה בסנכרון האוטומטי במחשב
+          {t.sysSyncControlTitle}
         </h3>
         <p className="text-xs text-slate-300 leading-relaxed">
-          הסוכן המקומי מסנכרן את כל הטלמטריה ל-Vercel כל 15 דקות ברקע בצורה שקטה.
+          {t.sysSyncControlDesc}
         </p>
         <div className="flex flex-wrap gap-2">
-          <CopyCommandChip command="schtasks /Run /TN AI-Usage-Dashboard-Sync" />
+          <CopyCommandChip command="schtasks /Run /TN Agentic-OS-Sync" />
           <CopyCommandChip command="npm run sync" />
         </div>
       </div>

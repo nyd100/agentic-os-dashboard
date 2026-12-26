@@ -11,56 +11,9 @@ import {
   Loader2,
   Wrench,
 } from "lucide-react";
+import { formatRelativeAgo, useI18n } from "@/lib/i18n";
 import type { AgentSession, SessionLane } from "@/lib/types";
-import {
-  formatRelativeAgoHe,
-  formatTokensCompact,
-  formatUsd,
-  PROVIDER_THEMES,
-  ProviderIcon,
-} from "./shared";
-
-const LANES: Array<{
-  id: SessionLane;
-  title: string;
-  shortTitle: string;
-  subtitle: string;
-  accent: string;
-  icon: React.ReactNode;
-}> = [
-  {
-    id: "active",
-    title: "פעילים עכשיו",
-    shortTitle: "פעילים",
-    subtitle: "סוכנים שעובדים כרגע",
-    accent: "border-emerald-500/30 bg-emerald-500/[0.06]",
-    icon: <Loader2 className="h-4 w-4 text-emerald-400 animate-spin" />,
-  },
-  {
-    id: "waiting",
-    title: "ממתינים / ברקע",
-    shortTitle: "ממתינים",
-    subtitle: "סשנים פתוחים לאחרונה",
-    accent: "border-amber-500/30 bg-amber-500/[0.06]",
-    icon: <Clock className="h-4 w-4 text-amber-400" />,
-  },
-  {
-    id: "needs_attention",
-    title: "דורש תשומת לב",
-    shortTitle: "תשומת לב",
-    subtitle: "שגיאות או חסימות אחרונות",
-    accent: "border-rose-500/30 bg-rose-500/[0.06]",
-    icon: <AlertTriangle className="h-4 w-4 text-rose-400" />,
-  },
-  {
-    id: "completed",
-    title: "הושלמו",
-    shortTitle: "הושלמו",
-    subtitle: "היסטוריית משימות אחרונות",
-    accent: "border-white/10 bg-white/[0.03]",
-    icon: <CheckCircle2 className="h-4 w-4 text-zinc-400" />,
-  },
-];
+import { formatTokensCompact, formatUsd, PROVIDER_THEMES, ProviderIcon } from "./shared";
 
 function SessionCard({
   session,
@@ -71,12 +24,13 @@ function SessionCard({
   nowMs: number;
   onSelect: () => void;
 }) {
+  const { locale } = useI18n();
   const theme = PROVIDER_THEMES[session.provider];
   return (
     <button
       type="button"
       onClick={onSelect}
-      className={`w-full text-right rounded-xl border ${theme.borderTint} bg-[#10131d]/90 p-3.5 transition-all hover:bg-[#141826] active:scale-[0.99] ${theme.borderHover} shadow-sm`}
+      className={`w-full text-start rounded-xl border ${theme.borderTint} bg-[#10131d]/90 p-3.5 transition-all hover:bg-[#141826] active:scale-[0.99] ${theme.borderHover} shadow-sm`}
     >
       <div className="flex items-center justify-between gap-2 mb-2">
         <span
@@ -86,7 +40,7 @@ function SessionCard({
           {theme.shortName}
         </span>
         <span className="text-[11px] text-zinc-500">
-          {formatRelativeAgoHe(session.lastActivityAt, nowMs)}
+          {formatRelativeAgo(session.lastActivityAt, nowMs, locale)}
         </span>
       </div>
 
@@ -147,7 +101,50 @@ export default function KanbanBoard({
   initialLane?: SessionLane | "all";
   onSelectSession: (s: AgentSession) => void;
 }) {
+  const { t, dir } = useI18n();
   const [mobileLane, setMobileLane] = useState<SessionLane | "all">(initialLane ?? "all");
+
+  const lanes: Array<{
+    id: SessionLane;
+    title: string;
+    shortTitle: string;
+    subtitle: string;
+    accent: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: "active",
+      title: t.laneActiveTitle,
+      shortTitle: t.laneActiveShort,
+      subtitle: t.laneActiveSub,
+      accent: "border-emerald-500/30 bg-emerald-500/[0.06]",
+      icon: <Loader2 className="h-4 w-4 text-emerald-400 animate-spin" />,
+    },
+    {
+      id: "waiting",
+      title: t.laneWaitingTitle,
+      shortTitle: t.laneWaitingShort,
+      subtitle: t.laneWaitingSub,
+      accent: "border-amber-500/30 bg-amber-500/[0.06]",
+      icon: <Clock className="h-4 w-4 text-amber-400" />,
+    },
+    {
+      id: "needs_attention",
+      title: t.laneAttentionTitle,
+      shortTitle: t.laneAttentionShort,
+      subtitle: t.laneAttentionSub,
+      accent: "border-rose-500/30 bg-rose-500/[0.06]",
+      icon: <AlertTriangle className="h-4 w-4 text-rose-400" />,
+    },
+    {
+      id: "completed",
+      title: t.laneCompletedTitle,
+      shortTitle: t.laneCompletedShort,
+      subtitle: t.laneCompletedSub,
+      accent: "border-white/10 bg-white/[0.03]",
+      icon: <CheckCircle2 className="h-4 w-4 text-zinc-400" />,
+    },
+  ];
 
   React.useEffect(() => {
     if (initialLane) setMobileLane(initialLane);
@@ -155,12 +152,12 @@ export default function KanbanBoard({
 
   const visibleMobileLanes =
     mobileLane === "all"
-      ? LANES.filter((l) => sessions.some((s) => s.lane === l.id))
-      : LANES.filter((l) => l.id === mobileLane);
-  const mobileLanesToRender = visibleMobileLanes.length > 0 ? visibleMobileLanes : [LANES[0]];
+      ? lanes.filter((l) => sessions.some((s) => s.lane === l.id))
+      : lanes.filter((l) => l.id === mobileLane);
+  const mobileLanesToRender = visibleMobileLanes.length > 0 ? visibleMobileLanes : [lanes[0]];
 
   return (
-    <div>
+    <div dir={dir}>
       {/* Mobile Lane Switcher (< md): "All" + 4 color-coded Kanban lanes */}
       <div className="md:hidden space-y-3">
         <div className="grid grid-cols-5 gap-1 rounded-2xl border border-white/[0.08] bg-[#0b0d14] p-1.5">
@@ -173,10 +170,10 @@ export default function KanbanBoard({
                 : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            <span>הכול</span>
+            <span>{t.all}</span>
             <span className="font-mono text-[10px] tabular-nums">{sessions.length}</span>
           </button>
-          {LANES.map((lane) => {
+          {lanes.map((lane) => {
             const count = sessions.filter((s) => s.lane === lane.id).length;
             const selected = mobileLane === lane.id;
             return (
@@ -219,7 +216,7 @@ export default function KanbanBoard({
                 <div className="space-y-2.5 p-3">
                   {laneItems.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-white/[0.07] py-8 text-center text-xs text-zinc-500">
-                      אין סשנים בעמודה זו
+                      {t.emptyLane}
                     </div>
                   ) : (
                     laneItems.map((session) => (
@@ -240,7 +237,7 @@ export default function KanbanBoard({
 
       {/* Desktop / Tablet 4-column Kanban (md+) */}
       <div className="hidden md:grid md:grid-cols-2 xl:grid-cols-4 gap-4">
-        {LANES.map((lane) => {
+        {lanes.map((lane) => {
           const items = sessions.filter((s) => s.lane === lane.id);
           return (
             <div
@@ -263,7 +260,7 @@ export default function KanbanBoard({
               <div className="flex-1 space-y-2.5 p-3 max-h-[680px] overflow-y-auto">
                 {items.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-white/[0.07] py-10 text-center text-xs text-zinc-500">
-                    אין סשנים בעמודה זו
+                    {t.emptyLane}
                   </div>
                 ) : (
                   items.map((session) => (

@@ -8,9 +8,17 @@ A self-hosted, **zero-RCE** control plane for monitoring usage quotas, active ag
 
 ## Screenshots
 
+### English (LTR — Default)
+
 | Overview (Dark Mode) | Overview (Light Mode) |
 | :---: | :---: |
-| ![Agentic OS Dark Mode Overview](docs/screenshots/dashboard-dark.png) | ![Agentic OS Light Mode Overview](docs/screenshots/dashboard-light.png) |
+| ![Agentic OS English Dark Mode](docs/screenshots/dashboard-en-dark.png) | ![Agentic OS English Light Mode](docs/screenshots/dashboard-en-light.png) |
+
+### Hebrew (RTL — One-Click Toggle)
+
+| Overview (Dark Mode) | Overview (Light Mode) |
+| :---: | :---: |
+| ![Agentic OS Hebrew Dark Mode](docs/screenshots/dashboard-dark.png) | ![Agentic OS Hebrew Light Mode](docs/screenshots/dashboard-light.png) |
 
 | Analytics, ROI & Activity Heatmap | Mobile Responsive View (PWA / TWA) |
 | :---: | :---: |
@@ -31,7 +39,7 @@ A self-hosted, **zero-RCE** control plane for monitoring usage quotas, active ag
 | **ROI & Cache Efficiency Analytics** | Estimated API value vs. flat subscription costs, cache hit ratio, 7-day stacked provider usage chart, model breakdown, and 7×24 hourly activity heatmap. |
 | **System & MCP Monitor** | Live agent processes, OS memory/uptime stats, scheduled sync tasks, configured MCP servers, and enabled plugins. |
 | **Smart Capacity Advisor & Fleet Health** | Recommends the connected provider with the highest remaining 5-hour capacity and computes a live Fleet Health Score (0–100). |
-| **Dark & Light Themes + Mobile PWA** | Full dark/light mode toggle, RTL-ready Hebrew interface with clean numeric formatting, bottom navigation bar on mobile, and installable PWA / Android TWA support. |
+| **Bilingual EN / HE + Dark & Light Themes** | Instant header switcher between **English (LTR)** and **Hebrew (RTL)** with full directional layout mirroring (sidebar, progress bars, topology graph, drawers, date formatting), persisted in `localStorage` and configurable via `NEXT_PUBLIC_DEFAULT_LOCALE`. Includes Dark/Light mode toggle, mobile bottom navigation bar, and installable PWA / Android TWA support. |
 | **Android Companion App & Dual Widgets** | Standalone Android APK featuring two resizable home-screen widget styles — **Circular Gauges** and **Progress Bars** — each in Dark and Light variants, displaying usage percentages and reset countdowns. |
 
 ---

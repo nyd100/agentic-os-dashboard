@@ -14,16 +14,9 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import { formatDuration, formatRelativeAgo, useI18n } from "@/lib/i18n";
 import type { AgentSession } from "@/lib/types";
-import {
-  formatDurationHe,
-  formatRelativeAgoHe,
-  formatTokensCompact,
-  formatUsd,
-  LaneBadge,
-  PROVIDER_THEMES,
-  ProviderIcon,
-} from "./shared";
+import { formatTokensCompact, formatUsd, LaneBadge, PROVIDER_THEMES, ProviderIcon } from "./shared";
 
 export default function SessionInspector({
   session,
@@ -34,6 +27,7 @@ export default function SessionInspector({
   nowMs: number;
   onClose: () => void;
 }) {
+  const { t, locale, dir } = useI18n();
   if (!session) return null;
 
   const theme = PROVIDER_THEMES[session.provider];
@@ -43,9 +37,9 @@ export default function SessionInspector({
     cacheDenom > 0 ? Math.round((session.tokens.cacheRead / cacheDenom) * 100) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm backdrop-fade" dir="rtl">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm backdrop-fade" dir={dir}>
       <div className="absolute inset-0" onClick={onClose} />
-      <aside className="drawer-panel relative z-10 flex h-full w-full max-w-2xl flex-col border-r border-white/10 bg-[#0b0d14] shadow-2xl">
+      <aside className="drawer-panel relative z-10 flex h-full w-full max-w-2xl flex-col border-s border-white/10 bg-[#0b0d14] shadow-2xl">
         {/* Top Bar */}
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] p-5">
           <div className="flex items-start gap-3 min-w-0">
@@ -79,7 +73,7 @@ export default function SessionInspector({
                 )}
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5 text-zinc-500" />
-                  {formatRelativeAgoHe(session.lastActivityAt, nowMs)} ({formatDurationHe(session.durationSec)})
+                  {formatRelativeAgo(session.lastActivityAt, nowMs, locale)} ({formatDuration(session.durationSec, locale)})
                 </span>
               </div>
             </div>
@@ -89,7 +83,7 @@ export default function SessionInspector({
             type="button"
             onClick={onClose}
             className="pressable rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 hover:bg-white/10 hover:text-white"
-            aria-label="סגור"
+            aria-label={t.close}
           >
             <X className="h-4 w-4" />
           </button>
@@ -102,7 +96,7 @@ export default function SessionInspector({
             <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
               <div className="text-[11px] text-zinc-400 flex items-center gap-1">
                 <DollarSign className="h-3.5 w-3.5 text-emerald-400" />
-                שווי עלות מוערך
+                {t.estCostValue}
               </div>
               <div className="mt-1 font-mono text-lg font-bold text-white">
                 {formatUsd(session.estimatedCostUsd)}
@@ -111,7 +105,7 @@ export default function SessionInspector({
             <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
               <div className="text-[11px] text-zinc-400 flex items-center gap-1">
                 <Cpu className="h-3.5 w-3.5 text-sky-400" />
-                סה״כ טוקנים
+                {t.totalTokens}
               </div>
               <div className="mt-1 font-mono text-lg font-bold text-white">
                 {formatTokensCompact(session.tokens.total)}
@@ -120,7 +114,7 @@ export default function SessionInspector({
             <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
               <div className="text-[11px] text-zinc-400 flex items-center gap-1">
                 <Wrench className="h-3.5 w-3.5 text-amber-400" />
-                קריאות לכלים
+                {t.toolCallsLabel}
               </div>
               <div className="mt-1 font-mono text-lg font-bold text-white">
                 {session.toolCallsCount}
@@ -129,7 +123,7 @@ export default function SessionInspector({
             <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
               <div className="text-[11px] text-zinc-400 flex items-center gap-1">
                 <Layers className="h-3.5 w-3.5 text-violet-400" />
-                יעילות Cache
+                {t.cacheEfficiency}
               </div>
               <div className="mt-1 font-mono text-lg font-bold text-white">
                 {cachePct}%
@@ -140,7 +134,7 @@ export default function SessionInspector({
           {/* Token Breakdown */}
           {session.tokens.total > 0 && (
             <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
-              <h3 className="text-xs font-semibold text-zinc-300 mb-3">פירוט טוקנים</h3>
+              <h3 className="text-xs font-semibold text-zinc-300 mb-3">{t.tokenBreakdown}</h3>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 text-xs">
                 <div className="rounded-lg bg-black/35 p-2.5">
                   <div className="text-[10px] text-zinc-500">Input</div>
@@ -182,7 +176,7 @@ export default function SessionInspector({
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-semibold text-violet-200 flex items-center gap-1.5">
                   <Bot className="h-4 w-4 text-violet-400" />
-                  עץ תת-סוכנים ({session.subagents.length})
+                  {t.subagentTree(session.subagents.length)}
                 </h3>
               </div>
               <div className="space-y-2">
@@ -205,7 +199,7 @@ export default function SessionInspector({
                       )}
                     </div>
                     <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-400">
-                      <span>{sub.toolCalls} כלים</span>
+                      <span>{t.toolsCount(sub.toolCalls)}</span>
                       {sub.tokens > 0 && <span>{formatTokensCompact(sub.tokens)} tok</span>}
                     </div>
                   </div>
@@ -217,17 +211,17 @@ export default function SessionInspector({
           {/* Top Tools */}
           {session.topTools.length > 0 && (
             <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
-              <h3 className="text-xs font-semibold text-zinc-300 mb-3">כלים עיקריים בסשן</h3>
+              <h3 className="text-xs font-semibold text-zinc-300 mb-3">{t.topToolsInSession}</h3>
               <div className="flex flex-wrap gap-2">
-                {session.topTools.map((t) => (
+                {session.topTools.map((tool) => (
                   <span
-                    key={t.name}
+                    key={tool.name}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-xs text-zinc-200"
                     dir="ltr"
                   >
-                    <span>{t.name}</span>
+                    <span>{tool.name}</span>
                     <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-sky-300">
-                      {t.count}
+                      {tool.count}
                     </span>
                   </span>
                 ))}
@@ -239,10 +233,10 @@ export default function SessionInspector({
           <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
             <h3 className="text-xs font-semibold text-zinc-300 mb-3 flex items-center gap-1.5">
               <MessageSquare className="h-3.5 w-3.5 text-sky-400" />
-              ציר זמן פעילות אחרונה
+              {t.recentTimeline}
             </h3>
             {session.timeline.length === 0 ? (
-              <p className="text-xs text-zinc-500">אין אירועים מתועדים בסשן זה.</p>
+              <p className="text-xs text-zinc-500">{t.noTimelineEvents}</p>
             ) : (
               <div className="space-y-2.5">
                 {session.timeline.map((ev, idx) => (
@@ -269,7 +263,7 @@ export default function SessionInspector({
                       </span>
                       {ev.at && (
                         <span className="font-mono text-[10px] text-zinc-500" dir="ltr">
-                          {new Date(ev.at).toLocaleTimeString("he-IL", {
+                          {new Date(ev.at).toLocaleTimeString(locale === "he" ? "he-IL" : "en-US", {
                             hour: "2-digit",
                             minute: "2-digit",
                           })}

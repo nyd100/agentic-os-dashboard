@@ -1,20 +1,22 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { FolderGit2, Search, ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, FolderGit2, Search } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 import type { AgentSession, ProjectArchitecture } from "@/lib/types";
 import { PROVIDER_THEMES, ProviderIcon } from "./shared";
 
 export interface CommandAction {
   id: string;
-  group: "ניווט" | "פרויקטים" | "סשנים אחרונים";
+  groupKind: "nav" | "project" | "session";
+  groupLabel: string;
   title: string;
   subtitle?: string;
   provider?: AgentSession["provider"];
   onSelect: () => void;
 }
 
-// Emil Kowalski / Raycast rule: NEVER animate 100x/day keyboard command palettes. Instant open/close.
+// Instant open/close command palette (no distracting entrance animations)
 export default function CommandPalette({
   open,
   onClose,
@@ -32,6 +34,7 @@ export default function CommandPalette({
   onSelectProject: (projectName: string) => void;
   onSelectSession: (s: AgentSession) => void;
 }) {
+  const { t, dir, isRtl } = useI18n();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -52,7 +55,8 @@ export default function CommandPalette({
       if (!q || nav.label.toLowerCase().includes(q)) {
         list.push({
           id: `nav:${nav.id}`,
-          group: "ניווט",
+          groupKind: "nav",
+          groupLabel: t.cpGroupNav,
           title: nav.label,
           onSelect: () => {
             nav.run();
@@ -66,9 +70,10 @@ export default function CommandPalette({
       if (!q || p.name.toLowerCase().includes(q)) {
         list.push({
           id: `proj:${p.id}`,
-          group: "פרויקטים",
+          groupKind: "project",
+          groupLabel: t.cpGroupProjects,
           title: p.name,
-          subtitle: `${p.subagentsCount} תת-סוכנים · ${p.sessionsCount} סשנים`,
+          subtitle: `${p.subagentsCount} ${t.cpSubagents} · ${p.sessionsCount} ${t.cpSessions}`,
           onSelect: () => {
             onSelectProject(p.name);
             onClose();
@@ -86,7 +91,8 @@ export default function CommandPalette({
       ) {
         list.push({
           id: `sess:${s.id}`,
-          group: "סשנים אחרונים",
+          groupKind: "session",
+          groupLabel: t.cpGroupSessions,
           title: s.title,
           subtitle: `${s.project} · ${PROVIDER_THEMES[s.provider].shortName}`,
           provider: s.provider,
@@ -99,7 +105,7 @@ export default function CommandPalette({
     }
 
     return list.slice(0, 14);
-  }, [query, navActions, projects, sessions, onClose, onSelectProject, onSelectSession]);
+  }, [query, navActions, projects, sessions, onClose, onSelectProject, onSelectSession, t]);
 
   useEffect(() => {
     if (!open) return;
@@ -124,8 +130,10 @@ export default function CommandPalette({
 
   if (!open) return null;
 
+  const NavArrow = isRtl ? ArrowLeft : ArrowRight;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 pt-[12vh] px-4 backdrop-blur-sm">
+    <div dir={dir} className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 pt-[12vh] px-4 backdrop-blur-sm">
       <div className="absolute inset-0" onClick={onClose} />
       <div className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl border border-white/15 bg-[#0c0f18] shadow-2xl">
         <div className="flex items-center gap-2.5 border-b border-white/[0.08] px-4 py-3">
@@ -138,17 +146,17 @@ export default function CommandPalette({
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="קפוץ לפרויקט, סשן או מסך..."
+            placeholder={t.cpPlaceholder}
             className="w-full bg-transparent text-sm text-white placeholder:text-slate-400 focus:outline-none"
           />
           <kbd className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-            ESC
+            {t.esc}
           </kbd>
         </div>
 
         <div className="max-h-80 overflow-y-auto p-2 space-y-0.5">
           {items.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">לא נמצאו תוצאות</div>
+            <div className="py-8 text-center text-xs text-slate-400">{t.noResults}</div>
           ) : (
             items.map((item, idx) => {
               const selected = idx === activeIndex;
@@ -158,17 +166,17 @@ export default function CommandPalette({
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={item.onSelect}
-                  className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-right text-xs ${
+                  className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-xs ${
                     selected ? "bg-white/[0.1] text-white" : "text-slate-300 hover:bg-white/[0.05]"
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     {item.provider ? (
                       <ProviderIcon id={item.provider} className="h-4 w-4 shrink-0" />
-                    ) : item.group === "פרויקטים" ? (
+                    ) : item.groupKind === "project" ? (
                       <FolderGit2 className="h-4 w-4 shrink-0 text-blue-400" />
                     ) : (
-                      <ArrowLeft className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      <NavArrow className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                     )}
                     <div className="min-w-0">
                       <div className="truncate font-medium">{item.title}</div>
@@ -177,7 +185,7 @@ export default function CommandPalette({
                       )}
                     </div>
                   </div>
-                  <span className="shrink-0 text-[10px] text-slate-400">{item.group}</span>
+                  <span className="shrink-0 text-[10px] text-slate-400">{item.groupLabel}</span>
                 </button>
               );
             })

@@ -8,6 +8,7 @@ import {
   Bot,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   Clock,
   Cloud,
   Command,
@@ -19,6 +20,7 @@ import {
   Gauge,
   GitBranch,
   Kanban,
+  Languages,
   Laptop,
   LayoutDashboard,
   Layers,
@@ -35,6 +37,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { ALL_PROVIDERS } from "@/lib/config";
+import { formatCountdown, formatDuration, formatRelativeAgo, useI18n } from "@/lib/i18n";
 import type { AgentSession, ProviderId, ProviderSnapshot, SessionLane, UsageApiResponse } from "@/lib/types";
 import AnalyticsView from "./AnalyticsView";
 import CommandPalette from "./CommandPalette";
@@ -45,10 +48,7 @@ import SessionInspector from "./SessionInspector";
 import {
   CopyCommandChip,
   DisplayMode,
-  formatCountdownHe,
-  formatDurationHe,
   formatPercent,
-  formatRelativeAgoHe,
   formatTokensCompact,
   formatUsd,
   LaneBadge,
@@ -57,22 +57,7 @@ import {
 } from "./shared";
 import SystemView from "./SystemView";
 
-// UI/UX Pro Max Rule #9: Mobile Bottom Nav <= 5 tabs.
-// Workflows tab cleanly unites Kanban + Sessions list with an internal segmented switcher.
 type TabId = "overview" | "architecture" | "workflows" | "analytics" | "system";
-
-const NAV_ITEMS: Array<{
-  id: TabId;
-  label: string;
-  shortLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: "overview", label: "מרכז בקרה", shortLabel: "בקרה", icon: LayoutDashboard },
-  { id: "architecture", label: "ארכיטקטורת פרויקטים", shortLabel: "פרויקטים", icon: Network },
-  { id: "workflows", label: "לוח Kanban ותהליכים", shortLabel: "קאנבן", icon: Kanban },
-  { id: "analytics", label: "אנליטיקס ועלויות", shortLabel: "אנליטיקס", icon: BarChart3 },
-  { id: "system", label: "תהליכים ומערכת", shortLabel: "מערכת", icon: Server },
-];
 
 function SessionsTreeView({
   sessions,
@@ -83,12 +68,14 @@ function SessionsTreeView({
   nowMs: number;
   onSelectSession: (s: AgentSession) => void;
 }) {
+  const { t, locale, isRtl } = useI18n();
+  const ChevronDir = isRtl ? ChevronLeft : ChevronRight;
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   if (sessions.length === 0) {
     return (
       <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-10 text-center text-sm text-slate-400">
-        לא נמצאו סשנים התואמים לסינון הנוכחי.
+        {t.noSessionsMatch}
       </div>
     );
   }
@@ -143,17 +130,19 @@ function SessionsTreeView({
                   <button
                     type="button"
                     onClick={() => onSelectSession(s)}
-                    className="text-right text-xs sm:text-sm font-semibold text-white hover:text-blue-300 transition-colors line-clamp-2"
+                    className="text-start text-xs sm:text-sm font-semibold text-white hover:text-blue-300 transition-colors line-clamp-2"
                   >
                     {s.title}
                   </button>
 
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-400 tabular-nums">
-                    <span>{formatRelativeAgoHe(s.lastActivityAt, nowMs)}</span>
+                    <span>{formatRelativeAgo(s.lastActivityAt, nowMs, locale)}</span>
                     <span className="hidden sm:inline">•</span>
-                    <span className="hidden sm:inline">משך: {formatDurationHe(s.durationSec)}</span>
+                    <span className="hidden sm:inline">
+                      {t.durationLabel} {formatDuration(s.durationSec, locale)}
+                    </span>
                     <span>•</span>
-                    <span className="font-mono">{s.toolCallsCount} כלים</span>
+                    <span className="font-mono">{t.toolsCount(s.toolCallsCount)}</span>
                     {s.tokens.total > 0 && (
                       <>
                         <span>•</span>
@@ -182,7 +171,7 @@ function SessionsTreeView({
                     className="pressable inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-2.5 py-1.5 text-xs font-medium text-violet-200 hover:bg-violet-500/20"
                   >
                     <Bot className="h-3.5 w-3.5" />
-                    <span className="tabular-nums">{s.subagents.length} תת-סוכנים</span>
+                    <span className="tabular-nums">{t.subagentsCount(s.subagents.length)}</span>
                     <ChevronDown
                       className={`h-3.5 w-3.5 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
                     />
@@ -193,8 +182,8 @@ function SessionsTreeView({
                   onClick={() => onSelectSession(s)}
                   className="pressable inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10"
                 >
-                  <span>פתח</span>
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>{t.open}</span>
+                  <ChevronDir className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
@@ -202,7 +191,7 @@ function SessionsTreeView({
             {hasSubs && isOpen && (
               <div className="border-t border-white/[0.06] bg-black/25 px-3.5 sm:px-4 py-3">
                 <div className="mb-2 text-[11px] font-medium text-violet-300">
-                  היררכיית תת-סוכנים ({s.subagents.length})
+                  {t.subagentHierarchy(s.subagents.length)}
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {s.subagents.map((sub) => (
@@ -225,8 +214,8 @@ function SessionsTreeView({
                           )}
                         </div>
                       </div>
-                      <div className="shrink-0 text-left font-mono text-[10px] text-slate-400 tabular-nums">
-                        <div>{sub.toolCalls} כלים</div>
+                      <div className="shrink-0 text-end font-mono text-[10px] text-slate-400 tabular-nums">
+                        <div>{t.toolsCount(sub.toolCalls)}</div>
                         {sub.tokens > 0 && <div>{formatTokensCompact(sub.tokens)}</div>}
                       </div>
                     </div>
@@ -242,6 +231,24 @@ function SessionsTreeView({
 }
 
 export default function AgenticOS() {
+  const { t, locale, dir, isRtl, toggleLocale } = useI18n();
+  const ChevronDir = isRtl ? ChevronLeft : ChevronRight;
+  const navItems: Array<{
+    id: TabId;
+    label: string;
+    shortLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = useMemo(
+    () => [
+      { id: "overview", label: t.navOverview, shortLabel: t.navOverviewShort, icon: LayoutDashboard },
+      { id: "architecture", label: t.navArchitecture, shortLabel: t.navArchitectureShort, icon: Network },
+      { id: "workflows", label: t.navWorkflows, shortLabel: t.navWorkflowsShort, icon: Kanban },
+      { id: "analytics", label: t.navAnalytics, shortLabel: t.navAnalyticsShort, icon: BarChart3 },
+      { id: "system", label: t.navSystem, shortLabel: t.navSystemShort, icon: Server },
+    ],
+    [t]
+  );
+
   const [data, setData] = useState<UsageApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -280,12 +287,12 @@ export default function AgenticOS() {
       setData(json);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "שגיאה בטעינת נתונים");
+      setError(err instanceof Error ? err.message : t.loadingError);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchUsage(false);
@@ -508,7 +515,7 @@ export default function AgenticOS() {
         alerts.push({
           id: `offline-${p.provider}`,
           severity: "rose",
-          text: `${p.name} ${p.status === "signed_out" ? "מנותק כרגע" : "במצב שגיאה"}`,
+          text: p.status === "signed_out" ? t.alertOffline(p.name) : t.alertError(p.name),
         });
       }
     }
@@ -517,7 +524,7 @@ export default function AgenticOS() {
         alerts.push({
           id: `quota-${b.name}`,
           severity: "amber",
-          text: `${b.name} הגיע ל-${formatPercent(b.used)} בחלון 5 שעות`,
+          text: t.alertQuotaHigh(b.name, formatPercent(b.used)),
         });
       }
     }
@@ -525,8 +532,8 @@ export default function AgenticOS() {
       alerts.push({
         id: "attention-sessions",
         severity: "rose",
-        text: `${attentionSessions.length} סשנים דורשים תשומת לב בלוח ה-Kanban`,
-        actionLabel: "פתח קאנבן",
+        text: t.alertAttentionSessions(attentionSessions.length),
+        actionLabel: t.openKanban,
       });
     }
 
@@ -541,7 +548,7 @@ export default function AgenticOS() {
       alerts,
       attentionCount: attentionSessions.length,
     };
-  }, [snapshot, nowMs]);
+  }, [snapshot, nowMs, enabledProviders, t]);
 
   const stale = snapshot?.updatedAt
     ? (nowMs - new Date(snapshot.updatedAt).getTime()) / 60_000 > 25
@@ -556,9 +563,9 @@ export default function AgenticOS() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row text-right" dir="rtl">
-      {/* Desktop Sidebar (Right side in RTL) */}
-      <aside className="hidden lg:flex lg:w-68 lg:shrink-0 lg:flex-col border-l border-white/[0.07] bg-[#090b11]/95 px-4 py-5 sticky top-0 h-screen">
+    <div className="flex min-h-screen flex-col lg:flex-row text-start" dir={dir}>
+      {/* Desktop Sidebar (Left in LTR, Right in RTL) */}
+      <aside className="hidden lg:flex lg:w-68 lg:shrink-0 lg:flex-col border-e border-white/[0.07] bg-[#090b11]/95 px-4 py-5 sticky top-0 h-screen">
         <div className="flex items-center gap-3 px-2 mb-5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-500/30 bg-gradient-to-br from-blue-500/25 via-emerald-500/15 to-orange-500/20">
             <Sparkles className="h-5 w-5 text-blue-300" />
@@ -567,7 +574,7 @@ export default function AgenticOS() {
             <div className="text-sm font-extrabold tracking-tight text-white truncate">
               {appName}
             </div>
-            <div className="text-[11px] text-slate-400 truncate">מערכת ניהול סוכנים</div>
+            <div className="text-[11px] text-slate-400 truncate">{t.appSubtitle}</div>
           </div>
         </div>
 
@@ -579,7 +586,7 @@ export default function AgenticOS() {
         >
           <span className="inline-flex items-center gap-2">
             <Search className="h-3.5 w-3.5" />
-            חיפוש מהיר...
+            {t.searchPlaceholder}
           </span>
           <kbd className="inline-flex items-center gap-0.5 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px]" dir="ltr">
             <Command className="h-2.5 w-2.5" />K
@@ -589,18 +596,18 @@ export default function AgenticOS() {
         {/* Agent Color Legend (Dynamic) */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/[0.06] bg-black/30 px-2.5 py-2 text-[10px]">
           {enabledProviders.map((pid) => {
-            const t = PROVIDER_THEMES[pid];
+            const theme = PROVIDER_THEMES[pid];
             return (
-              <span key={pid} className={`inline-flex items-center gap-1 ${t.badgeText}`}>
+              <span key={pid} className={`inline-flex items-center gap-1 ${theme.badgeText}`}>
                 <ProviderIcon id={pid} className="h-3 w-3" />
-                {pid === "codex" ? "GPT" : pid === "antigravity" ? "AGY" : t.shortName}
+                {pid === "codex" ? "GPT" : pid === "antigravity" ? "AGY" : theme.shortName}
               </span>
             );
           })}
         </div>
 
         <nav className="flex-1 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
             return (
@@ -646,14 +653,14 @@ export default function AgenticOS() {
                         : "bg-emerald-400 animate-pulse"
                   }`}
                 />
-                סטטוס סנכרון
+                {t.syncStatus}
               </span>
               <span className="font-mono text-[10px] text-slate-400">
-                {data?.mode === "vercel" ? "CLOUD" : "LOCAL"}
+                {data?.mode === "vercel" ? t.modeCloud : t.modeLocal}
               </span>
             </div>
             <div className="text-[11px] text-slate-200">
-              {formatRelativeAgoHe(snapshot?.updatedAt, nowMs)}
+              {formatRelativeAgo(snapshot?.updatedAt, nowMs, locale)}
             </div>
           </div>
 
@@ -673,7 +680,7 @@ export default function AgenticOS() {
               <button
                 type="button"
                 onClick={handleLogout}
-                title="התנתק"
+                title={t.logout}
                 className="pressable rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-rose-300"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -688,7 +695,7 @@ export default function AgenticOS() {
         {/* Compact Sticky Top Command Bar */}
         <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#07080d]/90 px-3.5 py-2.5 sm:px-6 sm:py-3.5 backdrop-blur-xl">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            {/* Row 1 (Mobile) / Right side (Desktop): Full un-truncated title + compact icon controls on mobile */}
+            {/* Row 1 (Mobile) / Start side (Desktop): Full un-truncated title + compact icon controls on mobile */}
             <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex lg:hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-blue-500/30 bg-gradient-to-br from-blue-500/20 via-emerald-500/15 to-orange-500/20">
@@ -698,7 +705,7 @@ export default function AgenticOS() {
                   <h1 className="text-[15px] sm:text-base font-bold text-white whitespace-nowrap">
                     <span className="lg:hidden">{appName}</span>
                     <span className="hidden lg:inline">
-                      {appName} - מערכת ניהול סוכנים
+                      {appName} - {t.appSubtitle}
                     </span>
                   </h1>
                   {/* Desktop subtitle */}
@@ -712,7 +719,7 @@ export default function AgenticOS() {
                             : "bg-emerald-400 animate-pulse"
                       }`}
                     />
-                    <span>{NAV_ITEMS.find((n) => n.id === tab)?.label}</span>
+                    <span>{navItems.find((n) => n.id === tab)?.label}</span>
                     <span>•</span>
                     <span className="inline-flex items-center gap-1">
                       {data?.mode === "vercel" ? (
@@ -721,17 +728,27 @@ export default function AgenticOS() {
                         <Laptop className="h-3 w-3 text-emerald-400" />
                       )}
                     </span>
-                    <span className="truncate">{formatRelativeAgoHe(snapshot?.updatedAt, nowMs)}</span>
+                    <span className="truncate">{formatRelativeAgo(snapshot?.updatedAt, nowMs, locale)}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Mobile-only top-row quick icons (Theme + Refresh + Logout) */}
+              {/* Mobile-only top-row quick icons (Lang + Theme + Refresh + Logout) */}
               <div className="flex sm:hidden items-center gap-1.5 shrink-0">
                 <button
                   type="button"
+                  onClick={toggleLocale}
+                  aria-label={t.langSwitchTitle}
+                  title={t.langSwitchTitle}
+                  className="pressable inline-flex items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-2 py-2 text-[10px] font-bold text-slate-200"
+                >
+                  <Languages className="h-3.5 w-3.5 text-sky-400" />
+                  <span>{t.langSwitchLabel}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={toggleThemeMode}
-                  aria-label={themeMode === "dark" ? "מעבר למצב בהיר" : "מעבר למצב כהה"}
+                  aria-label={themeMode === "dark" ? t.themeToLight : t.themeToDark}
                   className="pressable inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-xs font-medium text-slate-200"
                 >
                   {themeMode === "dark" ? (
@@ -744,7 +761,7 @@ export default function AgenticOS() {
                   type="button"
                   onClick={() => fetchUsage(Boolean(data?.canLiveRefresh))}
                   disabled={refreshing}
-                  aria-label="רענן"
+                  aria-label={t.refresh}
                   className="pressable inline-flex items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/15 p-2 text-xs font-semibold text-blue-200 disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
@@ -754,7 +771,7 @@ export default function AgenticOS() {
                     type="button"
                     onClick={handleLogout}
                     className="pressable rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 hover:text-rose-300"
-                    aria-label="התנתק"
+                    aria-label={t.logout}
                   >
                     <LogOut className="h-3.5 w-3.5" />
                   </button>
@@ -774,14 +791,14 @@ export default function AgenticOS() {
                         : "bg-emerald-400 animate-pulse"
                   }`}
                 />
-                <span className="truncate">{NAV_ITEMS.find((n) => n.id === tab)?.label}</span>
+                <span className="truncate">{navItems.find((n) => n.id === tab)?.label}</span>
                 <span>•</span>
                 {data?.mode === "vercel" ? (
                   <Cloud className="h-3 w-3 shrink-0 text-blue-400" />
                 ) : (
                   <Laptop className="h-3 w-3 shrink-0 text-emerald-400" />
                 )}
-                <span className="truncate">{formatRelativeAgoHe(snapshot?.updatedAt, nowMs)}</span>
+                <span className="truncate">{formatRelativeAgo(snapshot?.updatedAt, nowMs, locale)}</span>
               </div>
 
               <div className="inline-flex shrink-0 rounded-xl border border-white/10 bg-black/50 p-0.5 text-[11px]">
@@ -794,7 +811,7 @@ export default function AgenticOS() {
                       : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  שימוש
+                  {t.used}
                 </button>
                 <button
                   type="button"
@@ -805,19 +822,31 @@ export default function AgenticOS() {
                       : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  נותר
+                  {t.remaining}
                 </button>
               </div>
             </div>
 
             {/* Desktop / Tablet Action Controls (sm+) */}
             <div className="hidden sm:flex items-center gap-2 shrink-0">
+              {/* Language Switcher (EN LTR / HE RTL) */}
+              <button
+                type="button"
+                onClick={toggleLocale}
+                aria-label={t.langSwitchTitle}
+                title={t.langSwitchTitle}
+                className="pressable inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-500/40 hover:bg-sky-500/15"
+              >
+                <Languages className="h-3.5 w-3.5 text-sky-400" />
+                <span>{t.langSwitchLabel}</span>
+              </button>
+
               {/* Theme Mode toggle (Dark default / Light) */}
               <button
                 type="button"
                 onClick={toggleThemeMode}
-                aria-label={themeMode === "dark" ? "מעבר למצב בהיר" : "מעבר למצב כהה"}
-                title={themeMode === "dark" ? "מעבר למצב בהיר" : "מעבר למצב כהה"}
+                aria-label={themeMode === "dark" ? t.themeToLight : t.themeToDark}
+                title={themeMode === "dark" ? t.themeToLight : t.themeToDark}
                 className="pressable inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-xs font-medium text-slate-200 hover:border-amber-500/40 hover:bg-amber-500/15"
               >
                 {themeMode === "dark" ? (
@@ -838,7 +867,7 @@ export default function AgenticOS() {
                       : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  שימוש
+                  {t.used}
                 </button>
                 <button
                   type="button"
@@ -849,7 +878,7 @@ export default function AgenticOS() {
                       : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  נותר
+                  {t.remaining}
                 </button>
               </div>
 
@@ -857,11 +886,11 @@ export default function AgenticOS() {
                 <button
                   type="button"
                   onClick={handleInstallPwa}
-                  aria-label="התקן אפליקציה"
+                  aria-label={t.installApp}
                   className="pressable inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/20 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/30"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  <span>התקן</span>
+                  <span>{t.installApp}</span>
                 </button>
               )}
 
@@ -869,11 +898,11 @@ export default function AgenticOS() {
                 type="button"
                 onClick={() => fetchUsage(Boolean(data?.canLiveRefresh))}
                 disabled={refreshing}
-                aria-label="רענן"
+                aria-label={t.refresh}
                 className="pressable inline-flex items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-200 hover:bg-blue-500/25 disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-                <span>{data?.canLiveRefresh ? "רענון חי" : "רענן"}</span>
+                <span>{data?.canLiveRefresh ? t.liveRefresh : t.refresh}</span>
               </button>
 
               {data?.user && (
@@ -881,7 +910,7 @@ export default function AgenticOS() {
                   type="button"
                   onClick={handleLogout}
                   className="pressable lg:hidden rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 hover:text-rose-300"
-                  aria-label="התנתק"
+                  aria-label={t.logout}
                 >
                   <LogOut className="h-3.5 w-3.5" />
                 </button>
@@ -905,7 +934,7 @@ export default function AgenticOS() {
                     }`}
                   >
                     <Kanban className="h-3.5 w-3.5" />
-                    Kanban
+                    {t.modeKanban}
                   </button>
                   <button
                     type="button"
@@ -917,18 +946,18 @@ export default function AgenticOS() {
                     }`}
                   >
                     <List className="h-3.5 w-3.5" />
-                    רשימה
+                    {t.modeList}
                   </button>
                 </div>
 
                 <div className="relative flex-1 sm:w-56">
-                  <Search className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="חיפוש סשן או פרויקט..."
-                    className="w-full rounded-xl border border-white/10 bg-black/50 py-1.5 pr-8 pl-3 text-xs text-zinc-100 placeholder:text-slate-400 focus:border-blue-500/50 focus:outline-none"
+                    placeholder={t.searchSessionOrProject}
+                    className="w-full rounded-xl border border-white/10 bg-black/50 py-1.5 ps-8 pe-3 text-xs text-zinc-100 placeholder:text-slate-400 focus:border-blue-500/50 focus:outline-none"
                   />
                 </div>
               </div>
@@ -952,7 +981,7 @@ export default function AgenticOS() {
                         }`}
                       >
                         {pid !== "all" && <ProviderIcon id={pid} className="h-3.5 w-3.5" />}
-                        <span>{pid === "all" ? "הכל" : theme!.shortName}</span>
+                        <span>{pid === "all" ? t.allFilter : theme!.shortName}</span>
                       </button>
                     );
                   })}
@@ -977,9 +1006,7 @@ export default function AgenticOS() {
           {stale && data?.mode === "vercel" && (
             <div className="flex items-center gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
               <Clock className="h-4 w-4 shrink-0 text-amber-400" />
-              <span>
-                הנתונים לא סונכרנו ביותר מ-25 דקות (ייתכן שהמחשב כבוי או בשינה). הסנכרון יתחדש אוטומטית.
-              </span>
+              <span>{t.staleBanner}</span>
             </div>
           )}
 
@@ -996,10 +1023,10 @@ export default function AgenticOS() {
             <div className="rounded-2xl border border-white/10 bg-[#0c0e15]/95 p-8 text-center">
               <Cloud className="mx-auto mb-3 h-10 w-10 text-blue-400/80" />
               <h2 className="text-base sm:text-lg font-bold text-white">
-                ממתין לסנכרון ראשון מהמחשב
+                {t.waitingTitle}
               </h2>
               <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm text-slate-400">
-                {appName} מוכן ומאובטח ב-Vercel. הרץ במחשב את פקודת הסנכרון:
+                {t.waitingDesc(appName)}
               </p>
               <CopyCommandChip command="npm run sync" />
             </div>
@@ -1051,7 +1078,7 @@ export default function AgenticOS() {
                     <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-white/[0.09] bg-[#0d111c]/95 px-4 py-3 text-xs">
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span
-                          title="ציון בריאות מערכת (0-100): חיבורי סוכנים, זמינות מכסות, סשנים ללא שגיאות ועדכניות סנכרון"
+                          title={t.healthTitle}
                           className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums ${
                             overviewMetrics.healthScore >= 85
                               ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
@@ -1061,7 +1088,7 @@ export default function AgenticOS() {
                           }`}
                         >
                           <ShieldCheck className="h-3.5 w-3.5" />
-                          <span>בריאות: {overviewMetrics.healthScore}/100</span>
+                          <span>{t.healthLabel(overviewMetrics.healthScore)}</span>
                         </span>
                         <div className="flex items-center gap-2">
                           <Compass
@@ -1070,7 +1097,7 @@ export default function AgenticOS() {
                             }`}
                           />
                           <div>
-                            <span className="text-slate-300">מומלץ למשימה הבאה: </span>
+                            <span className="text-slate-300">{t.recommendedNext}</span>
                             <strong
                               className={`font-bold ${
                                 PROVIDER_THEMES[overviewMetrics.recommended.provider].metricText
@@ -1080,18 +1107,18 @@ export default function AgenticOS() {
                             </strong>
                             <span className="text-slate-400 tabular-nums">
                               {" "}
-                              (פנוי {formatPercent(overviewMetrics.recommended.remaining5h)} בחלון 5h)
+                              {t.freeIn5h(formatPercent(overviewMetrics.recommended.remaining5h))}
                             </span>
                           </div>
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 tabular-nums">
                         {overviewMetrics.headroom.map((h) => {
-                          const t = PROVIDER_THEMES[h.provider];
+                          const theme = PROVIDER_THEMES[h.provider];
                           return (
                             <span
                               key={h.provider}
-                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${t.badgeBg} ${t.badgeText}`}
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 font-mono text-[11px] ${theme.badgeBg} ${theme.badgeText}`}
                             >
                               <ProviderIcon id={h.provider} className="h-3 w-3" />
                               <span>{h.label}</span>
@@ -1108,20 +1135,20 @@ export default function AgenticOS() {
                     <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3 sm:p-4">
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                         <Activity className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                        <span className="truncate">תהליכים חיים</span>
+                        <span className="truncate">{t.kpiLiveProcesses}</span>
                       </div>
                       <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
                         {snapshot.system.processes.length}
                       </div>
                       <div className="text-[10px] text-slate-400">
-                        {snapshot.analytics.activeSessions} סשנים פעילים
+                        {t.kpiActiveSessions(snapshot.analytics.activeSessions)}
                       </div>
                     </div>
 
                     <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3 sm:p-4">
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                         <Gauge className="h-3.5 w-3.5 shrink-0 text-blue-400" />
-                        <span className="truncate">שיא 5 שעות</span>
+                        <span className="truncate">{t.kpiPeak5h}</span>
                       </div>
                       <div
                         className={`mt-1.5 font-mono text-xl sm:text-2xl font-bold ${
@@ -1146,7 +1173,7 @@ export default function AgenticOS() {
                     <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3 sm:p-4">
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                         <Cpu className="h-3.5 w-3.5 shrink-0 text-orange-400" />
-                        <span className="truncate">שיא שבועי</span>
+                        <span className="truncate">{t.kpiPeakWeekly}</span>
                       </div>
                       <div
                         className={`mt-1.5 font-mono text-xl sm:text-2xl font-bold ${
@@ -1171,41 +1198,41 @@ export default function AgenticOS() {
                     <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3 sm:p-4">
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                         <Bot className="h-3.5 w-3.5 shrink-0 text-violet-400" />
-                        <span className="truncate">תת-סוכנים</span>
+                        <span className="truncate">{t.kpiSubagents}</span>
                       </div>
                       <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
                         {snapshot.analytics.totalSubagents}
                       </div>
                       <div className="text-[10px] text-slate-400">
-                        {snapshot.analytics.totalToolCalls} קריאות כלים
+                        {t.kpiToolCalls(snapshot.analytics.totalToolCalls)}
                       </div>
                     </div>
 
                     <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3 sm:p-4">
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                         <Layers className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                        <span className="truncate">Cache Hit</span>
+                        <span className="truncate">{t.kpiCacheHit}</span>
                       </div>
                       <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-emerald-300">
                         {snapshot.analytics.cacheHitRatioPct}%
                       </div>
                       <div className="text-[10px] text-slate-400">
-                        {formatTokensCompact(snapshot.analytics.totalTokens.total)} טוקנים
+                        {t.kpiTokens(formatTokensCompact(snapshot.analytics.totalTokens.total))}
                       </div>
                     </div>
 
                     <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3 sm:p-4">
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                         <DollarSign className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-                        <span className="truncate">שווי API מוערך</span>
+                        <span className="truncate">{t.kpiApiValue}</span>
                       </div>
                       <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
                         {formatUsd(snapshot.analytics.totalEstimatedCostUsd)}
                       </div>
                       <div className="truncate text-[10px] text-slate-400">
-                        איפוס:{" "}
+                        {t.kpiResetPrefix}
                         {overviewMetrics?.nextReset
-                          ? formatCountdownHe(overviewMetrics.nextReset.resetsAt, nowMs)
+                          ? formatCountdown(overviewMetrics.nextReset.resetsAt, nowMs, locale)
                           : "—"}
                       </div>
                     </div>
@@ -1216,7 +1243,7 @@ export default function AgenticOS() {
                     <div className="mb-3 flex items-center justify-between">
                       <h2 className="text-sm font-bold text-zinc-100 flex items-center gap-2">
                         <Gauge className="h-4 w-4 text-blue-400" />
-                        מגבלות שימוש (5 שעות ושבועית)
+                        {t.quotasSectionTitle}
                       </h2>
                     </div>
                     <QuotaGrid
@@ -1228,12 +1255,12 @@ export default function AgenticOS() {
                     />
                   </div>
 
-                  {/* Live Kanban Summary Strip — instant 1-tap access from Overview */}
+                  {/* Live Kanban Summary Strip */}
                   <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
                     <div className="mb-2.5 flex items-center justify-between gap-2">
                       <h2 className="text-sm font-bold text-white flex items-center gap-2">
                         <Kanban className="h-4 w-4 text-violet-400" />
-                        מצב לוח Kanban חי
+                        {t.kanbanLiveTitle}
                       </h2>
                       <button
                         type="button"
@@ -1244,17 +1271,17 @@ export default function AgenticOS() {
                         }}
                         className="pressable inline-flex items-center gap-1 rounded-xl border border-violet-500/35 bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-200 hover:bg-violet-500/25"
                       >
-                        <span>פתח לוח Kanban</span>
-                        <ChevronLeft className="h-3.5 w-3.5" />
+                        <span>{t.openKanbanBoard}</span>
+                        <ChevronDir className="h-3.5 w-3.5" />
                       </button>
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {(
                         [
-                          { id: "active", label: "פעילים עכשיו", dot: "bg-emerald-400 animate-pulse", box: "border-emerald-500/25 bg-emerald-500/[0.07]", num: "text-emerald-300" },
-                          { id: "waiting", label: "ממתינים", dot: "bg-amber-400", box: "border-amber-500/25 bg-amber-500/[0.07]", num: "text-amber-300" },
-                          { id: "needs_attention", label: "תשומת לב", dot: "bg-rose-400", box: "border-rose-500/25 bg-rose-500/[0.07]", num: "text-rose-300" },
-                          { id: "completed", label: "הושלמו", dot: "bg-slate-400", box: "border-white/10 bg-white/[0.03]", num: "text-zinc-200" },
+                          { id: "active", label: t.laneActiveTitle, dot: "bg-emerald-400 animate-pulse", box: "border-emerald-500/25 bg-emerald-500/[0.07]", num: "text-emerald-300" },
+                          { id: "waiting", label: t.laneWaitingShort, dot: "bg-amber-400", box: "border-amber-500/25 bg-amber-500/[0.07]", num: "text-amber-300" },
+                          { id: "needs_attention", label: t.laneAttentionShort, dot: "bg-rose-400", box: "border-rose-500/25 bg-rose-500/[0.07]", num: "text-rose-300" },
+                          { id: "completed", label: t.laneCompletedShort, dot: "bg-slate-400", box: "border-white/10 bg-white/[0.03]", num: "text-zinc-200" },
                         ] as const
                       ).map((lane) => {
                         const count = snapshot.sessions.filter((s) => s.lane === lane.id).length;
@@ -1267,7 +1294,7 @@ export default function AgenticOS() {
                               setWorkflowMode("kanban");
                               setTab("workflows");
                             }}
-                            className={`pressable flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-right transition hover:brightness-110 ${lane.box}`}
+                            className={`pressable flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-start transition hover:brightness-110 ${lane.box}`}
                           >
                             <span className="flex items-center gap-2 min-w-0">
                               <span className={`h-2 w-2 shrink-0 rounded-full ${lane.dot}`} />
@@ -1288,14 +1315,15 @@ export default function AgenticOS() {
                       <div className="mb-4 flex items-center justify-between">
                         <h2 className="text-sm font-bold text-white flex items-center gap-2">
                           <Kanban className="h-4 w-4 text-violet-400" />
-                          תהליכי עבודה אחרונים
+                          {t.recentWorkflowsTitle}
                         </h2>
                         <button
                           type="button"
                           onClick={() => setTab("workflows")}
-                          className="text-xs text-blue-300 hover:text-blue-200"
+                          className="inline-flex items-center gap-1 text-xs text-blue-300 hover:text-blue-200"
                         >
-                          לוח Kanban ←
+                          <span>{t.openKanban}</span>
+                          <ChevronDir className="h-3.5 w-3.5" />
                         </button>
                       </div>
 
@@ -1307,7 +1335,7 @@ export default function AgenticOS() {
                               key={s.id}
                               type="button"
                               onClick={() => setSelectedSession(s)}
-                              className="pressable flex w-full items-center justify-between gap-2.5 py-2.5 px-1 text-right hover:bg-white/[0.03] rounded-lg"
+                              className="pressable flex w-full items-center justify-between gap-2.5 py-2.5 px-1 text-start hover:bg-white/[0.03] rounded-lg"
                             >
                               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                                 <div
@@ -1324,10 +1352,10 @@ export default function AgenticOS() {
                                       {s.project}
                                     </span>
                                     <span>•</span>
-                                    <span>{formatRelativeAgoHe(s.lastActivityAt, nowMs)}</span>
+                                    <span>{formatRelativeAgo(s.lastActivityAt, nowMs, locale)}</span>
                                     {s.subagents.length > 0 && (
                                       <span className="hidden xs:inline text-violet-300">
-                                        • {s.subagents.length} תת-סוכנים
+                                        • {t.subagentsCount(s.subagents.length)}
                                       </span>
                                     )}
                                   </div>
@@ -1357,14 +1385,15 @@ export default function AgenticOS() {
                       <div className="mb-4 flex items-center justify-between">
                         <h2 className="text-sm font-bold text-white flex items-center gap-2">
                           <Server className="h-4 w-4 text-emerald-400" />
-                          תהליכים פעילים במחשב
+                          {t.liveProcessesTitle}
                         </h2>
                         <button
                           type="button"
                           onClick={() => setTab("system")}
-                          className="text-xs text-blue-300 hover:text-blue-200 tabular-nums"
+                          className="inline-flex items-center gap-1 text-xs text-blue-300 hover:text-blue-200 tabular-nums"
                         >
-                          הכל ({snapshot.system.processes.length}) ←
+                          <span>{t.viewAllCount(snapshot.system.processes.length)}</span>
+                          <ChevronDir className="h-3.5 w-3.5" />
                         </button>
                       </div>
 
@@ -1446,9 +1475,9 @@ export default function AgenticOS() {
         </div>
       </div>
 
-      {/* UI/UX Pro Max Rule #9: 5-item Mobile Bottom Navigation (44x44px+ touch targets) */}
+      {/* 5-item Mobile Bottom Navigation (44x44px+ touch targets) */}
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-white/10 bg-[#080a10]/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
           return (
@@ -1463,7 +1492,7 @@ export default function AgenticOS() {
               <Icon className="h-4 w-4 shrink-0" />
               <span className="truncate max-w-full leading-none px-0.5">{item.shortLabel}</span>
               {item.id === "workflows" && snapshot && snapshot.analytics.activeSessions > 0 && (
-                <span className="absolute top-1.5 left-3.5 h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="absolute top-1.5 end-3.5 h-2 w-2 rounded-full bg-emerald-400" />
               )}
             </button>
           );
@@ -1477,11 +1506,11 @@ export default function AgenticOS() {
         onClose={() => setSelectedSession(null)}
       />
 
-      {/* Zero-Animation Raycast-Style Command Palette (Ctrl+K) */}
+      {/* Raycast-Style Command Palette (Ctrl+K) */}
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        navActions={NAV_ITEMS.map((n) => ({
+        navActions={navItems.map((n) => ({
           id: n.id,
           label: n.label,
           run: () => setTab(n.id),
