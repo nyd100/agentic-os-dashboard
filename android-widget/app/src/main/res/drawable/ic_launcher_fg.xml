@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Claude Orange -->
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M34,44m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
+    <!-- GPT Green -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M54,44m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
+    <!-- Google Blue -->
+    <path
+        android:fillColor="#3B82F6"
+        android:pathData="M74,44m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
+    <!-- Subtle bar underneath -->
+    <path
+        android:fillColor="#E4E4E7"
+        android:pathData="M32,64h44a3,3 0,0 1,0 6h-44a3,3 0,0 1,0 -6z" />
+</vector>

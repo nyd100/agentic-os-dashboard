@@ -1,0 +1,14 @@
+android-widget/
+docs/
+*.apk
+agentic-os.config.json
+.usage-cache.json
+.claude-quota-cache.json
+sync.log
+.env
+.env.*
+.env*.local
+scripts/*.ps1
+scripts/*.vbs
+scripts/configure-env.mjs
+scripts/setup.mjs

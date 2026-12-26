@@ -1,0 +1,352 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --gauge-track: rgba(255, 255, 255, 0.08);
+  --graph-root-bg: #11182c;
+  --graph-node-bg: #0f1320;
+  --graph-sub-bg: #131122;
+  --graph-text: #f8fafc;
+  --graph-subtext: #94a3b8;
+  --graph-root-sub: #93c5fd;
+  --graph-sub-text: #e9d5ff;
+}
+
+body {
+  background-color: #06070b;
+  color: #f4f4f5;
+  font-family: "Heebo", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  caret-color: #60a5fa;
+}
+
+.bg-grid-subtle {
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(59, 130, 246, 0.11), transparent 38%),
+    radial-gradient(circle at 82% 4%, rgba(249, 115, 22, 0.09), transparent 36%),
+    radial-gradient(circle at 50% 100%, rgba(16, 185, 129, 0.08), transparent 42%);
+}
+
+/* Impeccable: themed browser surfaces (scrollbars, tabular numerals, focus rings) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.38);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Emil Kowalski: tactile button press feedback (150ms strong ease-out) */
+.pressable {
+  transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
+}
+
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* Emil Kowalski: iOS-like drawer entrance with @starting-style */
+.drawer-panel {
+  transform: translateX(0);
+  opacity: 1;
+  transition: transform 280ms var(--ease-drawer), opacity 220ms ease-out;
+}
+
+@starting-style {
+  .drawer-panel {
+    transform: translateX(-100%);
+    opacity: 0.7;
+  }
+}
+
+/* Emil Kowalski: centered modal scales from 0.96, never scale(0) */
+.modal-panel {
+  transform: scale(1);
+  opacity: 1;
+  transition: transform 200ms var(--ease-out), opacity 180ms ease-out;
+}
+
+@starting-style {
+  .modal-panel {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+}
+
+.backdrop-fade {
+  opacity: 1;
+  transition: opacity 180ms ease-out;
+}
+
+@starting-style {
+  .backdrop-fade {
+    opacity: 0;
+  }
+}
+
+/* GPU-accelerated RTL progress bar fill */
+.gpu-bar-fill {
+  transform-origin: right center;
+  transition: transform 420ms var(--ease-out);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable,
+  .drawer-panel,
+  .modal-panel,
+  .backdrop-fade,
+  .gpu-bar-fill,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Light Mode Theme (clean architectural light canvas, dark mode stays default)
+   ========================================================================== */
+html.light {
+  color-scheme: light;
+  --gauge-track: rgba(15, 23, 42, 0.11);
+  --graph-root-bg: #eff6ff;
+  --graph-node-bg: #ffffff;
+  --graph-sub-bg: #f5f3ff;
+  --graph-text: #0f172a;
+  --graph-subtext: #475569;
+  --graph-root-sub: #1d4ed8;
+  --graph-sub-text: #5b21b6;
+}
+
+html.light body {
+  background-color: #f4f6fa !important;
+  color: #0f172a !important;
+  caret-color: #2563eb;
+}
+
+html.light .bg-grid-subtle {
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(59, 130, 246, 0.07), transparent 40%),
+    radial-gradient(circle at 82% 4%, rgba(249, 115, 22, 0.06), transparent 38%),
+    radial-gradient(circle at 50% 100%, rgba(16, 185, 129, 0.06), transparent 44%);
+}
+
+/* Light surfaces */
+html.light .bg-\[\#06070b\] {
+  background-color: #f4f6fa !important;
+}
+
+html.light .bg-\[\#07080d\]\/90,
+html.light .bg-\[\#080a10\]\/95,
+html.light .bg-\[\#090b11\]\/95 {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+}
+
+html.light .bg-\[\#0a0d16\]\/95,
+html.light .bg-\[\#0b0d14\],
+html.light .bg-\[\#0b0d14\]\/90,
+html.light .bg-\[\#0b0e16\],
+html.light .bg-\[\#0c0e15\],
+html.light .bg-\[\#0c0e15\]\/70,
+html.light .bg-\[\#0c0e15\]\/90,
+html.light .bg-\[\#0c0e15\]\/95,
+html.light .bg-\[\#0c0f18\],
+html.light .bg-\[\#0d111c\]\/95,
+html.light .bg-\[\#10131d\]\/90 {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px -12px rgba(15, 23, 42, 0.08);
+}
+
+html.light .bg-\[\#0e111a\],
+html.light .bg-\[\#111420\],
+html.light .bg-\[\#141826\] {
+  background-color: #f8fafc !important;
+}
+
+html.light .bg-black\/25,
+html.light .bg-black\/30,
+html.light .bg-black\/35,
+html.light .bg-black\/40,
+html.light .bg-black\/50 {
+  background-color: rgba(15, 23, 42, 0.045) !important;
+}
+
+html.light .bg-white\/\[0\.02\],
+html.light .bg-white\/\[0\.025\],
+html.light .bg-white\/\[0\.03\],
+html.light .bg-white\/\[0\.04\],
+html.light .bg-white\/5,
+html.light .bg-white\/\[0\.05\],
+html.light .bg-white\/\[0\.06\],
+html.light .bg-white\/\[0\.07\],
+html.light .bg-white\/\[0\.08\],
+html.light .bg-white\/\[0\.09\],
+html.light .bg-white\/10,
+html.light .bg-white\/\[0\.1\] {
+  background-color: rgba(15, 23, 42, 0.05) !important;
+}
+
+html.light .bg-white\/15 {
+  background-color: rgba(15, 23, 42, 0.11) !important;
+}
+
+html.light .hover\:bg-white\/\[0\.04\]:hover,
+html.light .hover\:bg-white\/10:hover,
+html.light .hover\:bg-white\/15:hover {
+  background-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Light card gradients */
+html.light .from-\[\#111522\],
+html.light .from-\[\#111626\],
+html.light .from-\[\#131828\] {
+  --tw-gradient-from: #ffffff !important;
+}
+
+html.light .to-\[\#0a0d16\],
+html.light .to-\[\#0b0e17\],
+html.light .to-\[\#0c0e15\] {
+  --tw-gradient-to: #f8fafc !important;
+}
+
+/* Light borders & rings */
+html.light .border-white\/\[0\.06\],
+html.light .border-white\/\[0\.07\],
+html.light .border-white\/\[0\.08\],
+html.light .border-white\/\[0\.09\],
+html.light .border-white\/10,
+html.light .border-white\/\[0\.12\],
+html.light .border-white\/15,
+html.light .border-white\/20,
+html.light .border-white\/25 {
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light .ring-white\/10 {
+  --tw-ring-color: rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Light primary & secondary ink */
+html.light .text-white,
+html.light .text-zinc-100 {
+  color: #0f172a !important;
+}
+
+html.light .text-zinc-200,
+html.light .text-slate-200 {
+  color: #1e293b !important;
+}
+
+html.light .text-zinc-300,
+html.light .text-slate-300 {
+  color: #334155 !important;
+}
+
+html.light .text-zinc-400,
+html.light .text-slate-400 {
+  color: #475569 !important;
+}
+
+html.light .text-zinc-500 {
+  color: #64748b !important;
+}
+
+/* High-contrast signature agent & semantic hues on light surfaces */
+html.light .text-orange-200,
+html.light .text-orange-300,
+html.light .text-orange-400 {
+  color: #c2410c !important;
+}
+
+html.light .text-emerald-200,
+html.light .text-emerald-300,
+html.light .text-emerald-400 {
+  color: #047857 !important;
+}
+
+html.light .text-blue-200,
+html.light .text-blue-300,
+html.light .text-blue-400,
+html.light .text-blue-400\/80,
+html.light .text-sky-300,
+html.light .text-sky-300\/80,
+html.light .text-sky-400 {
+  color: #1d4ed8 !important;
+}
+
+html.light .text-violet-200,
+html.light .text-violet-200\/80,
+html.light .text-violet-300,
+html.light .text-violet-400 {
+  color: #6d28d9 !important;
+}
+
+html.light select,
+html.light option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+html.light .text-amber-100\/90,
+html.light .text-amber-200,
+html.light .text-amber-300,
+html.light .text-amber-400 {
+  color: #b45309 !important;
+}
+
+html.light .text-rose-200,
+html.light .text-rose-300,
+html.light .text-rose-400 {
+  color: #be123c !important;
+}
+
+html.light .text-cyan-300,
+html.light .text-cyan-400 {
+  color: #0e7490 !important;
+}
+
+/* Keep solid white Google sign-in CTA crisp with subtle border on light bg */
+html.light a.bg-white.text-zinc-950 {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+html.light * {
+  scrollbar-color: rgba(15, 23, 42, 0.22) transparent;
+}
+
+html.light *::-webkit-scrollbar-thumb {
+  background-color: rgba(15, 23, 42, 0.22);
+}

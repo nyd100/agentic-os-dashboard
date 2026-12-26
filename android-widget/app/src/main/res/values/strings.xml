@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Agentic OS</string>
+    <string name="widget_name">Agentic OS · Gauges</string>
+    <string name="widget_desc">Circular 5-hour and weekly quota gauges with Dark/Light mode toggle</string>
+    <string name="widget_bars_name">Agentic OS · Progress Bars</string>
+    <string name="widget_bars_desc">Compact horizontal progress bars and reset countdowns in Light/Dark mode</string>
+</resources>

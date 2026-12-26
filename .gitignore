@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.vercel/
+.env
+.env.local
+.env.*.local
+agentic-os.config.json
+.usage-cache.json
+.claude-quota-cache.json
+sync.log
+*.apk
+android-widget/local.properties
+android-widget/app/build/
+android-widget/.gradle/
+*.tsbuildinfo

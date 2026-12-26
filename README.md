@@ -1,0 +1,298 @@
+# Agentic OS Dashboard
+
+A self-hosted, **zero-RCE** control plane for monitoring usage quotas, active agent sessions, Kanban workflows, subagent architectures, MCP servers, and ROI analytics across **Claude Code**, **OpenAI Codex**, **Google Antigravity**, and **Cursor IDE** — accessible from any desktop or mobile device via **Vercel** and protected by **fail-closed Google OAuth 2.0**, plus an optional **Android companion app** with dual home-screen widgets.
+
+> **Read-only & Push-Only by design.** Your local machine collects telemetry and *pushes* sanitized snapshots outbound to Vercel Private Blob. The web dashboard and Android widgets have **zero ability** to execute commands, access your filesystem, or send prompts to your local agents.
+
+---
+
+## Screenshots
+
+| Overview (Dark Mode) | Overview (Light Mode) |
+| :---: | :---: |
+| ![Agentic OS Dark Mode Overview](docs/screenshots/dashboard-dark.png) | ![Agentic OS Light Mode Overview](docs/screenshots/dashboard-light.png) |
+
+| Analytics, ROI & Activity Heatmap | Mobile Responsive View (PWA / TWA) |
+| :---: | :---: |
+| ![Agentic OS Analytics and ROI](docs/screenshots/analytics-view.png) | ![Agentic OS Mobile View](docs/screenshots/mobile-view.png) |
+
+*(All screenshots were captured using synthetic zero-PII demo data.)*
+
+---
+
+## Features
+
+| Capability | Description |
+| --- | --- |
+| **Multi-Provider Quota Monitoring** | Real-time 5-hour & weekly (or monthly request) usage gauges, countdown reset timers, burn-rate ETA projections, and 5-hour sparklines for any combination of **Claude Code**, **OpenAI Codex**, **Google Antigravity**, and **Cursor IDE**. |
+| **Interactive Provider Selection** | Run `npm run setup` to pick exactly which AI tools (`claude`, `codex`, `antigravity`, `cursor`) you want to monitor. UI grids, charts, health scores, and sync collectors adapt dynamically. |
+| **Kanban Workflow Board** | Automatically classifies agent sessions into `Active`, `Waiting`, `Needs Attention`, and `Completed` lanes with drill-down timelines, tool call stats, and error hotspots. |
+| **Project & Subagent Architecture** | Visualizes configured project agents, runtime subagents, skills, instruction files (`CLAUDE.md`, `AGENTS.md`), and top tools per workspace. |
+| **ROI & Cache Efficiency Analytics** | Estimated API value vs. flat subscription costs, cache hit ratio, 7-day stacked provider usage chart, model breakdown, and 7×24 hourly activity heatmap. |
+| **System & MCP Monitor** | Live agent processes, OS memory/uptime stats, scheduled sync tasks, configured MCP servers, and enabled plugins. |
+| **Smart Capacity Advisor & Fleet Health** | Recommends the connected provider with the highest remaining 5-hour capacity and computes a live Fleet Health Score (0–100). |
+| **Dark & Light Themes + Mobile PWA** | Full dark/light mode toggle, RTL-ready Hebrew interface with clean numeric formatting, bottom navigation bar on mobile, and installable PWA / Android TWA support. |
+| **Android Companion App & Dual Widgets** | Standalone Android APK featuring two resizable home-screen widget styles — **Circular Gauges** and **Progress Bars** — each in Dark and Light variants, displaying usage percentages and reset countdowns. |
+
+---
+
+## Architecture (Push-Only, Zero-RCE)
+
+```mermaid
+flowchart LR
+  subgraph Local["Your Machine (Windows / macOS / Linux)"]
+    A1["Claude Code\n(~/.claude)"]
+    A2["OpenAI Codex\n(~/.codex / RPC)"]
+    A3["Google Antigravity\n(agy CLI)"]
+    A4["Cursor IDE\n(state.vscdb / token)"]
+    C["scripts/collect.mjs\n(Secret Redaction)"]
+    S["scripts/sync.mjs\n(Every 15 min, HTTPS POST)"]
+    A1 & A2 & A3 & A4 --> C --> S
+  end
+
+  subgraph Cloud["Vercel (Private & Read-Only)"]
+    API["POST /api/usage\n(Bearer SYNC_SECRET)"]
+    BLOB[("Vercel Private Blob\nagentic-os-snapshot.json")]
+    WEB["Next.js Dashboard\n(Google OAuth Allowlist)"]
+    WAPI["GET /api/widget\n(Bearer WIDGET_TOKEN)"]
+    API --> BLOB
+    BLOB --> WEB
+    BLOB --> WAPI
+  end
+
+  subgraph Clients["Your Devices"]
+    BROWSER["Desktop / Mobile Browser\n(PWA / TWA)"]
+    ANDROID["Android Home-Screen Widgets\n(Circular & Bars, Dark/Light)"]
+  end
+
+  S -- "Outbound HTTPS Only" --> API
+  WEB <--> BROWSER
+  WAPI --> ANDROID
+```
+
+---
+
+## Accounts & Prerequisites
+
+| Requirement | Purpose | Cost / Notes |
+| --- | --- | --- |
+| **Node.js 20+** (22+ recommended for built-in `node:sqlite`) | Runs the Next.js app, setup wizard, and local telemetry collector. | Free |
+| **Vercel Account + Private Blob Store** | Hosts the cloud dashboard and stores the latest snapshot (`agentic-os-snapshot.json`) in **private** storage. | Free Hobby tier works |
+| **Google Cloud Console Account** | Creates an OAuth 2.0 Web Application client to protect the dashboard with Google Sign-In. | Free (no billing required) |
+| **1–4 Supported AI Tools** (pick any subset): | | |
+| — **Claude Code** | Reads 5h & weekly OAuth usage + local JSONL sessions (`claude auth login`). Automatically refreshes expired 8-hour tokens via `claude auth status`. | Existing subscription |
+| — **OpenAI Codex** | Queries local `codex app-server` RPC + session logs (`CODEX_HOME` or `~/.codex`). | Existing subscription |
+| — **Google Antigravity** | Queries local `agy` CLI usage, AI credits, brain sessions, and subagents. | Existing subscription |
+| — **Cursor IDE** | Queries `cursor.com/api/usage` using local `state.vscdb` (`node:sqlite` read-only) or optional `CURSOR_SESSION_TOKEN` cookie (`WorkosCursorSessionToken`). | Existing subscription |
+| **Android SDK + JDK 17/21** *(Optional)* | Only needed if you want to build the native Android companion APK and home-screen widgets. | Free |
+
+---
+
+## Quick Start
+
+### 1. Clone & Install
+
+```bash
+git clone https://github.com/nyd100/agentic-os-dashboard.git
+cd agentic-os-dashboard
+npm install
+```
+
+### 2. Run the Interactive Setup Wizard
+
+Choose which providers to monitor (`claude`, `codex`, `antigravity`, `cursor`), set your allowed Google email(s), and generate cryptographically random secrets (`SYNC_SECRET`, `AUTH_SECRET`, `WIDGET_TOKEN`):
+
+```bash
+npm run setup
+```
+
+For automation / non-interactive setups:
+
+```bash
+node scripts/setup.mjs --non-interactive \
+  --name "My Agentic OS" \
+  --providers claude,codex,cursor \
+  --email you@example.com \
+  --url https://your-app.vercel.app \
+  --interval 15
+```
+
+This writes two **gitignored** local files:
+- `.env.local` (mode `0600`) — provider selection, allowlist email(s), generated secrets, and deployment URL.
+- `agentic-os.config.json` — dashboard title, enabled providers, and sync interval.
+
+> **Never commit `.env.local`, `agentic-os.config.json`, or `.usage-cache.json`.** All three are excluded in `.gitignore` and `.vercelignore`.
+
+### 3. Preview Locally
+
+```bash
+npm run collect
+npm run dev
+```
+
+Open `http://127.0.0.1:3737`. Local dev binds exclusively to `127.0.0.1` so no other machine on your LAN/VPN can reach it.
+
+---
+
+## Deploying to Vercel + Private Blob
+
+1. **Install Vercel CLI & link your project:**
+   ```bash
+   npm i -g vercel
+   vercel login
+   vercel link
+   ```
+2. **Create a Private Vercel Blob store:**
+   - In the Vercel Dashboard, open your project → **Storage** → **Create Database** → **Blob**.
+   - **Important:** Choose **Private** access (never Public). Vercel will automatically attach `BLOB_READ_WRITE_TOKEN`.
+3. **Push your environment variables from `.env.local` to Vercel:**
+   ```bash
+   node scripts/configure-env.mjs
+   ```
+   This uploads `SYNC_SECRET`, `AUTH_SECRET`, `WIDGET_TOKEN`, `ALLOWED_EMAIL`, `NEXT_PUBLIC_APP_NAME`, `ENABLED_PROVIDERS`, and `NEXT_PUBLIC_ENABLED_PROVIDERS` securely (never printed in logs).
+4. **Deploy to production:**
+   ```bash
+   vercel --prod
+   ```
+5. **Update your deployment URL** in `.env.local` (`NEXT_PUBLIC_APP_URL` and `DASHBOARD_SYNC_URL`) or re-run `npm run setup` to update it.
+
+---
+
+## Securing with Google OAuth 2.0
+
+The dashboard **fails closed**: if `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, or `ALLOWED_EMAIL` is missing, **all sign-in attempts are denied**.
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) and create (or select) a project.
+2. Open **APIs & Services → OAuth consent screen**:
+   - Choose **External**, enter an app name (e.g. `Agentic OS`), your support email, and developer contact email.
+   - Add the scopes `openid`, `email`, and `profile`.
+   - Under **Test users**, add your own Google email address (keep the app in *Testing* mode for personal use).
+3. Open **APIs & Services → Credentials → + Create credentials → OAuth client ID**:
+   - **Application type:** `Web application`
+   - **Name:** `Agentic OS Dashboard`
+   - **Authorized redirect URIs:**
+     ```text
+     https://<your-app>.vercel.app/api/auth/callback/google
+     ```
+   - Leave **"Use this client for an AI-powered agent"** **unchecked** — this is a standard browser login flow.
+   - Click **Create** and copy the **Client ID** and **Client Secret**.
+4. **Save the OAuth credentials in Vercel & redeploy:**
+   - **Windows (PowerShell):**
+     ```powershell
+     powershell -ExecutionPolicy Bypass -File scripts/configure-google-oauth.ps1 -AppUrl "https://<your-app>.vercel.app"
+     ```
+   - **macOS / Linux / Manual:**
+     ```bash
+     vercel env add GOOGLE_CLIENT_ID production
+     vercel env add GOOGLE_CLIENT_SECRET production
+     vercel env add NEXT_PUBLIC_APP_URL production
+     vercel --prod
+     ```
+5. **Restrict access to your account(s) only:**
+   - `ALLOWED_EMAIL` supports a single email (`you@example.com`) or a comma-separated allowlist (`you@example.com,teammate@example.com`).
+   - Only Google-verified emails (`email_verified === true`) matching the allowlist can receive a session cookie.
+   - The `/login` page never leaks which email address(es) are permitted.
+6. **Verify:**
+   - Visit your production URL in an incognito window → redirects to `/login`.
+   - Try signing in with a different Google account → blocked with a generic denial message.
+   - Sign in with your allowlisted account → redirected to the dashboard.
+
+---
+
+## Automated Background Sync
+
+Sync every **15 minutes** (recommended to avoid provider API rate limits such as Anthropic HTTP 429; `collect.mjs` also maintains a 14-minute local cache and exponential backoff for Claude).
+
+### Windows (Task Scheduler)
+
+Registers a hidden background task (`Agentic-OS-Sync`) that runs on logon, repeats every 15 minutes, runs on battery, and catches up after sleep/reboot:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup-task.ps1 -IntervalMinutes 15
+```
+
+Test immediately:
+
+```bash
+npm run sync
+```
+
+### macOS (`launchd`)
+
+Create `~/Library/LaunchAgents/com.agentic-os.sync.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.agentic-os.sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>/ABSOLUTE/PATH/TO/agentic-os-dashboard/scripts/sync.mjs</string>
+  </array>
+  <key>StartInterval</key><integer>900</integer>
+  <key>RunAtLoad</key><true/>
+</dict>
+</plist>
+```
+
+Load it with `launchctl load ~/Library/LaunchAgents/com.agentic-os.sync.plist`.
+
+### Linux (`cron`)
+
+```bash
+crontab -e
+# Run every 15 minutes
+*/15 * * * * cd /absolute/path/to/agentic-os-dashboard && /usr/bin/node scripts/sync.mjs >> sync.log 2>&1
+```
+
+---
+
+## Android Companion App & Dual Widgets (Optional)
+
+The `android-widget/` project builds a standalone, ad-free Android APK that launches your deployed dashboard in fullscreen TWA mode and includes **two home-screen widget styles** (each available in **Dark** and **Light** themes):
+- **Circular Gauges Widget** — compact 5h & weekly rings with reset countdowns.
+- **Progress Bars Widget** — clean horizontal bars with percentages and reset timers.
+
+### Build the APK
+
+Requires JDK 17/21 and the Android SDK (`ANDROID_HOME` / `ANDROID_SDK_ROOT`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File android-widget/build-apk.ps1
+```
+
+The script automatically reads `DASHBOARD_SYNC_URL` and `WIDGET_TOKEN` from `.env.local` and outputs `AgenticOS-Android.apk` inside `android-widget/`.
+
+### Fullscreen TWA Verification (`assetlinks.json`)
+
+To hide the browser address bar when opening the dashboard inside the Android app, obtain the SHA-256 fingerprint of your signing keystore:
+
+```bash
+keytool -list -v -keystore path/to/your.keystore -alias your-alias
+```
+
+Replace `"REPLACE_WITH_YOUR_APK_SHA256_FINGERPRINT"` in `public/.well-known/assetlinks.json` with your SHA-256 fingerprint and redeploy to Vercel.
+
+---
+
+## Security Architecture & Threat Model
+
+| Defense Layer | Implementation |
+| --- | --- |
+| **Zero Remote Code Execution (Zero-RCE)** | Strictly read-only cloud app. No `/api/exec`, no shell routes, no remote prompt forwarding, no command execution endpoints. Local collector only pushes outbound. |
+| **Fail-Closed Authentication** | `ALLOWED_EMAIL` is required; an empty/invalid allowlist denies all logins and disables OAuth. Sessions use HMAC-SHA256 (`AUTH_SECRET`) with `HttpOnly`, `Secure` (on HTTPS/Vercel), `SameSite=Lax` cookies and 7-day expiry. |
+| **OAuth CSRF & Spoofing Protection** | Cryptographic random `state` cookie verified via `crypto.timingSafeEqual`. `/login?error=...` strictly renders whitelisted error messages — no reflected XSS or phishing text spoofing. |
+| **Timing-Safe Service Tokens** | `POST /api/usage` requires `Authorization: Bearer <SYNC_SECRET>` and `GET /api/widget` requires `WIDGET_TOKEN` (header or query param), both checked with `crypto.timingSafeEqual`. No wildcard CORS headers. |
+| **Input Validation & Pollution Guard** | 4 MB hard cap on `POST /api/usage`, strict JSON object checks, whitelisted provider keys only (rejects `__proto__`, `constructor`, and unknown keys), and `redirect: "error"` on outbound credentialed fetches. |
+| **Strict Security Headers** | Enforced via `next.config.ts`: `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `X-Robots-Tag: noindex, nofollow`, `poweredByHeader: false`, and `Cache-Control: no-store` on all `/api/*` routes. |
+| **Outbound Secret Redaction** | `scripts/collect.mjs` redacts bearer tokens, JWTs, API keys (`sk-`, `sk-ant-`, `AIza`, `ya29.`, `GOCSPX-`, `ghp_`/`gho_`, `vercel_blob_rw_`), and PEM private keys before any snapshot is uploaded to the cloud. |
+| **HTTPS-Only Sync** | `scripts/sync.mjs` refuses to send `SYNC_SECRET` over plain HTTP to any non-localhost destination. |
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
