@@ -4,6 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { discoverAvailableModels } from "./discover-models.mjs";
+import { readSpawnTreesFromHistoryDb } from "./index-history.mjs";
+import { getLedgerSummary } from "./ledger.mjs";
+import { listRecentMissions } from "./orchestrator.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -2865,6 +2869,34 @@ export async function collectAll(source = "local") {
   if (geminiCli) providers["gemini-cli"] = geminiCli;
   if (opencode) providers.opencode = opencode;
 
+  let availableModels = [];
+  let missions = [];
+  let ledgerSummary = [];
+  let spawnTrees = [];
+  try {
+    availableModels = discoverAvailableModels({
+      snapshotProviders: providers,
+      enabledProviders,
+    });
+  } catch {
+    // non-fatal
+  }
+  try {
+    missions = listRecentMissions(15);
+  } catch {
+    // non-fatal
+  }
+  try {
+    ledgerSummary = await getLedgerSummary(25);
+  } catch {
+    // non-fatal
+  }
+  try {
+    spawnTrees = readSpawnTreesFromHistoryDb(12);
+  } catch {
+    // non-fatal
+  }
+
   return {
     version: 2,
     updatedAt: new Date().toISOString(),
@@ -2876,6 +2908,10 @@ export async function collectAll(source = "local") {
     globalAgents,
     system,
     analytics,
+    availableModels,
+    missions,
+    ledgerSummary,
+    spawnTrees,
   };
 }
 

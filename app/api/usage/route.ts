@@ -178,6 +178,10 @@ export async function POST(req: NextRequest) {
     globalAgents: Array.isArray(body.globalAgents) ? body.globalAgents.slice(0, 20) : [],
     system: body.system,
     analytics: body.analytics,
+    ...(Array.isArray(body.availableModels) ? { availableModels: body.availableModels.slice(0, 80) } : {}),
+    ...(Array.isArray(body.missions) ? { missions: body.missions.slice(0, 25) } : {}),
+    ...(Array.isArray(body.ledgerSummary) ? { ledgerSummary: body.ledgerSummary.slice(0, 40) } : {}),
+    ...(Array.isArray(body.spawnTrees) ? { spawnTrees: body.spawnTrees.slice(0, 15) } : {}),
   };
 
   try {

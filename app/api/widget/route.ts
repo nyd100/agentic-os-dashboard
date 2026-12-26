@@ -110,6 +110,14 @@ export async function GET(req: NextRequest) {
   candidates.sort((a, b) => a.used5h - b.used5h);
   const recommended = candidates[0] || null;
 
+  const attentionSessionsCount = (snapshot.sessions || []).filter(
+    (s) => s.lane === "needs_attention" || s.lane === "waiting"
+  ).length;
+  const attentionMissionsCount = (snapshot.missions || []).filter(
+    (m) => m.status === "awaiting_review" || m.status === "failed"
+  ).length;
+  const attentionCount = attentionSessionsCount + attentionMissionsCount;
+
   const payload = {
     appName: getAppName(),
     enabledProviders,
@@ -120,6 +128,7 @@ export async function GET(req: NextRequest) {
     ),
     activeSessions: snapshot.analytics?.activeSessions ?? 0,
     liveProcesses: snapshot.system?.processes?.length ?? 0,
+    attentionCount,
     recommendedProvider: recommended,
     ...(claude
       ? {

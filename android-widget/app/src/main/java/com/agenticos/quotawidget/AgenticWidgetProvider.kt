@@ -73,6 +73,15 @@ class AgenticWidgetProvider : AppWidgetProvider() {
                 if (data.staleMinutes <= 1) context.getString(R.string.widget_now)
                 else context.getString(R.string.widget_mins_ago, data.staleMinutes)
             )
+            if (data.attentionCount > 0) {
+                views.setViewVisibility(R.id.attention_badge, android.view.View.VISIBLE)
+                views.setTextViewText(
+                    R.id.attention_badge,
+                    context.getString(R.string.widget_attention_badge, data.attentionCount)
+                )
+            } else {
+                views.setViewVisibility(R.id.attention_badge, android.view.View.GONE)
+            }
 
             val dialText = if (light) "#0F172A" else "#FFFFFF"
             val claudePrimary = if (light) "#EA580C" else "#F97316"

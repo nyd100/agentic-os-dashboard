@@ -10,21 +10,36 @@ export async function GET() {
           width: "100%",
           height: "100%",
           display: "flex",
-          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          background: "linear-gradient(145deg, #090d18 0%, #06070b 100%)",
+          background: "linear-gradient(145deg, #0d1424 0%, #060911 100%)",
           borderRadius: 42,
         }}
       >
-        <div style={{ display: "flex", gap: 10, marginBottom: 10 }}>
-          <div style={{ width: 26, height: 26, borderRadius: 8, background: "#F97316" }} />
-          <div style={{ width: 26, height: 26, borderRadius: 8, background: "#10B981" }} />
-          <div style={{ width: 26, height: 26, borderRadius: 8, background: "#3B82F6" }} />
-        </div>
-        <div style={{ fontSize: 24, fontWeight: 800, color: "#ffffff", letterSpacing: -1 }}>
-          AI OS
-        </div>
+        <svg
+          width="148"
+          height="148"
+          viewBox="0 0 64 64"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M32 4.5L55.5 18.1V45.9L32 59.5L8.5 45.9V18.1L32 4.5Z"
+            fill="#0B101D"
+            stroke="#38BDF8"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          <circle cx="32" cy="32" r="17" stroke="#94A3B8" strokeOpacity="0.28" strokeWidth="1.5" strokeDasharray="4 4" />
+          <path d="M32 32L17.3 23.5" stroke="#F97316" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M32 32L46.7 23.5" stroke="#3B82F6" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M32 32L32 49" stroke="#10B981" strokeWidth="2.6" strokeLinecap="round" />
+          <circle cx="17.3" cy="23.5" r="5.6" fill="#F97316" stroke="#0B101D" strokeWidth="1.8" />
+          <circle cx="46.7" cy="23.5" r="5.6" fill="#3B82F6" stroke="#0B101D" strokeWidth="1.8" />
+          <circle cx="32" cy="49" r="5.6" fill="#10B981" stroke="#0B101D" strokeWidth="1.8" />
+          <circle cx="32" cy="32" r="8.6" fill="#0F172A" stroke="#CBD5E1" strokeWidth="2" />
+          <circle cx="32" cy="32" r="4.6" fill="#E0F2FE" />
+        </svg>
       </div>
     ),
     { width: 192, height: 192 }

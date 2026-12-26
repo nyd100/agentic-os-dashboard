@@ -5,10 +5,14 @@ agentic-os.config.json
 .usage-cache.json
 .claude-quota-cache.json
 .session-parse-cache.json
+.history-cache.json
 .alert-state.json
+.agentic-worktrees/
 sync.log
 scripts/alerts.mjs
 scripts/statusline.mjs
+scripts/orchestrator.mjs
+scripts/agent-bridge-mcp.mjs
 .env
 .env.*
 .env*.local

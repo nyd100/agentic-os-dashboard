@@ -13,4 +13,5 @@
     <string name="widget_weekly">Weekly</string>
     <string name="widget_monthly">Monthly</string>
     <string name="widget_requests">Requests</string>
+    <string name="widget_attention_badge">⚠ %1$d</string>
 </resources>

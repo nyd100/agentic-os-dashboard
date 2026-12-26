@@ -13,4 +13,5 @@
     <string name="widget_weekly">שבועי</string>
     <string name="widget_monthly">חודשי</string>
     <string name="widget_requests">בקשות</string>
+    <string name="widget_attention_badge">⚠ %1$d</string>
 </resources>

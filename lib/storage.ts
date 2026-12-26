@@ -1,15 +1,20 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { get, put } from "@vercel/blob";
-import type { HistoryPoint, UsageSnapshot } from "./types";
+import type { HistoryLakePayload, HistoryPoint, UsageSnapshot } from "./types";
 
 const BLOB_PATH = "agentic-os-snapshot.json";
 const LOCAL_CACHE_PATH = path.join(process.cwd(), ".usage-cache.json");
+const HISTORY_BLOB_PATH = "agentic-os-history.json";
+const LOCAL_HISTORY_CACHE_PATH = path.join(process.cwd(), ".history-cache.json");
 const MAX_HISTORY_POINTS = 72; // 18 hours at 15-minute intervals
 const MEM_CACHE_TTL_MS = 15_000; // 15s hot cache to drastically cut Blob reads
+const HISTORY_MEM_CACHE_TTL_MS = 30_000;
 
 let memSnapshot: UsageSnapshot | null = null;
 let memCachedAtMs = 0;
+let memHistory: HistoryLakePayload | null = null;
+let memHistoryCachedAtMs = 0;
 
 function hasBlobStorage(): boolean {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
@@ -120,4 +125,64 @@ export async function writeSnapshot(incoming: UsageSnapshot): Promise<UsageSnaps
   memSnapshot = merged;
   memCachedAtMs = Date.now();
   return merged;
+}
+
+export function invalidateHistoryCache(): void {
+  memHistory = null;
+  memHistoryCachedAtMs = 0;
+}
+
+export async function readHistoryLake(bypassCache = false): Promise<HistoryLakePayload | null> {
+  if (!bypassCache && memHistory && Date.now() - memHistoryCachedAtMs < HISTORY_MEM_CACHE_TTL_MS) {
+    return memHistory;
+  }
+
+  if (hasBlobStorage()) {
+    try {
+      const result = await get(HISTORY_BLOB_PATH, {
+        access: "private",
+        useCache: false,
+      });
+      if (!result || result.statusCode !== 200 || !result.stream) return null;
+      const text = await new Response(result.stream).text();
+      const parsed = JSON.parse(text) as HistoryLakePayload;
+      memHistory = parsed;
+      memHistoryCachedAtMs = Date.now();
+      return parsed;
+    } catch (err) {
+      console.error("[storage] History Blob read failed:", err);
+      return null;
+    }
+  }
+
+  try {
+    const raw = await fs.readFile(LOCAL_HISTORY_CACHE_PATH, "utf8");
+    const parsed = JSON.parse(raw) as HistoryLakePayload;
+    memHistory = parsed;
+    memHistoryCachedAtMs = Date.now();
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeHistoryLake(incoming: HistoryLakePayload): Promise<HistoryLakePayload> {
+  const serialized = JSON.stringify(incoming);
+
+  if (hasBlobStorage()) {
+    await put(HISTORY_BLOB_PATH, serialized, {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/json",
+    });
+    memHistory = incoming;
+    memHistoryCachedAtMs = Date.now();
+    return incoming;
+  }
+
+  await fs.writeFile(LOCAL_HISTORY_CACHE_PATH, serialized, "utf8");
+  memHistory = incoming;
+  memHistoryCachedAtMs = Date.now();
+  return incoming;
 }

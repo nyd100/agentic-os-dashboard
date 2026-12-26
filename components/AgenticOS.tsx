@@ -20,6 +20,7 @@ import {
   FolderGit2,
   Gauge,
   GitBranch,
+  Inbox,
   Kanban,
   Languages,
   Laptop,
@@ -33,7 +34,6 @@ import {
   Search,
   Server,
   ShieldCheck,
-  Sparkles,
   Sun,
   Wrench,
 } from "lucide-react";
@@ -42,6 +42,7 @@ import { formatCountdown, formatDuration, formatRelativeAgo, useI18n } from "@/l
 import type { AgentSession, ProviderId, ProviderSnapshot, SessionLane, UsageApiResponse } from "@/lib/types";
 import { QuotaGrid } from "./QuotaCards";
 import {
+  AgenticOsLogo,
   CopyCommandChip,
   DisplayMode,
   formatPercent,
@@ -82,8 +83,17 @@ const KanbanBoard = dynamic(() => import("./KanbanBoard"), {
 });
 const SessionInspector = dynamic(() => import("./SessionInspector"), { ssr: false });
 const CommandPalette = dynamic(() => import("./CommandPalette"), { ssr: false });
+const AttentionInbox = dynamic(() => import("./AttentionInbox"), { ssr: false });
+const FlowTraceView = dynamic(() => import("./FlowTraceView"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
+const OrchestratorView = dynamic(() => import("./OrchestratorView"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
 
-type TabId = "overview" | "architecture" | "workflows" | "analytics" | "system";
+type TabId = "overview" | "orchestrator" | "workflows" | "analytics" | "system";
 
 function SessionsTreeView({
   sessions,
@@ -267,7 +277,7 @@ export default function AgenticOS() {
   }> = useMemo(
     () => [
       { id: "overview", label: t.navOverview, shortLabel: t.navOverviewShort, icon: LayoutDashboard },
-      { id: "architecture", label: t.navArchitecture, shortLabel: t.navArchitectureShort, icon: Network },
+      { id: "orchestrator", label: t.tabOrchestrator, shortLabel: t.tabOrchestrator, icon: Network },
       { id: "workflows", label: t.navWorkflows, shortLabel: t.navWorkflowsShort, icon: Kanban },
       { id: "analytics", label: t.navAnalytics, shortLabel: t.navAnalyticsShort, icon: BarChart3 },
       { id: "system", label: t.navSystem, shortLabel: t.navSystemShort, icon: Server },
@@ -280,7 +290,10 @@ export default function AgenticOS() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("overview");
-  const [workflowMode, setWorkflowMode] = useState<"kanban" | "list">("kanban");
+  const [workflowMode, setWorkflowMode] = useState<"kanban" | "list" | "flow">("kanban");
+  const [orchestratorSubTab, setOrchestratorSubTab] = useState<"missions" | "architecture">("missions");
+  const [flowSelection, setFlowSelection] = useState<{ kind: "session" | "mission" | "tree"; id: string } | null>(null);
+  const [inboxOpen, setInboxOpen] = useState(false);
   const [kanbanInitialLane, setKanbanInitialLane] = useState<SessionLane | "all">("all");
   const [displayMode, setDisplayMode] = useState<DisplayMode>("used");
   const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
@@ -588,6 +601,83 @@ export default function AgenticOS() {
     };
   }, [snapshot, nowMs, enabledProviders, t]);
 
+  const attentionItems = useMemo(() => {
+    if (!snapshot) return [];
+    const items: Array<{
+      id: string;
+      severity: "high" | "medium";
+      kind: "session_blocked" | "session_waiting" | "mission_review" | "mission_failed";
+      title: string;
+      subtitle: string;
+      reason: string;
+      at: string;
+      provider?: ProviderId;
+      session?: AgentSession;
+      mission?: NonNullable<typeof snapshot.missions>[number];
+    }> = [];
+    const hotspotIds = new Set(
+      (snapshot.analytics?.errorHotspots || [])
+        .filter((h) => h.errorCount >= 3)
+        .map((h) => h.sessionId)
+    );
+    for (const s of snapshot.sessions) {
+      if (s.lane === "needs_attention" || (hotspotIds.has(s.id) && s.lane !== "completed")) {
+        items.push({
+          id: `att-s-${s.id}`,
+          severity: "high",
+          kind: "session_blocked",
+          title: s.title,
+          subtitle: `${s.project}${s.model ? ` · ${s.model}` : ""}`,
+          reason: t.inboxBlockedReason,
+          at: s.lastActivityAt,
+          provider: s.provider,
+          session: s,
+        });
+      } else if (s.lane === "waiting") {
+        items.push({
+          id: `att-w-${s.id}`,
+          severity: "medium",
+          kind: "session_waiting",
+          title: s.title,
+          subtitle: `${s.project}${s.model ? ` · ${s.model}` : ""}`,
+          reason: t.inboxWaitingReason,
+          at: s.lastActivityAt,
+          provider: s.provider,
+          session: s,
+        });
+      }
+    }
+    for (const m of snapshot.missions || []) {
+      if (m.status === "awaiting_review") {
+        items.push({
+          id: `att-m-${m.id}`,
+          severity: "medium",
+          kind: "mission_review",
+          title: m.goal,
+          subtitle: `${m.project} · ${m.id}`,
+          reason: t.inboxMissionReview,
+          at: m.updatedAt,
+          mission: m,
+        });
+      } else if (m.status === "failed") {
+        items.push({
+          id: `att-mf-${m.id}`,
+          severity: "high",
+          kind: "mission_failed",
+          title: m.goal,
+          subtitle: `${m.project} · ${m.id}`,
+          reason: t.inboxMissionFailed,
+          at: m.updatedAt,
+          mission: m,
+        });
+      }
+    }
+    return items.sort((a, b) => {
+      if (a.severity !== b.severity) return a.severity === "high" ? -1 : 1;
+      return new Date(b.at).getTime() - new Date(a.at).getTime();
+    });
+  }, [snapshot, t]);
+
   const stale = snapshot?.updatedAt
     ? (nowMs - new Date(snapshot.updatedAt).getTime()) / 60_000 > 25
     : false;
@@ -607,8 +697,8 @@ export default function AgenticOS() {
       {/* Desktop Sidebar (Left in LTR, Right in RTL) */}
       <aside className="hidden lg:flex lg:w-68 lg:shrink-0 lg:flex-col border-e border-white/[0.07] bg-[#090b11]/95 px-4 py-5 sticky top-0 h-screen">
         <div className="flex items-center gap-3 px-2 mb-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-500/30 bg-gradient-to-br from-blue-500/25 via-emerald-500/15 to-orange-500/20">
-            <Sparkles className="h-5 w-5 text-blue-300" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-[#0b101d]/95 shadow-lg shadow-black/40">
+            <AgenticOsLogo className="h-7 w-7" />
           </div>
           <div className="min-w-0">
             <div className="text-sm font-extrabold tracking-tight text-white truncate">
@@ -738,8 +828,8 @@ export default function AgenticOS() {
             {/* Row 1 (Mobile) / Start side (Desktop): Full un-truncated title + compact icon controls on mobile */}
             <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex lg:hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-blue-500/30 bg-gradient-to-br from-blue-500/20 via-emerald-500/15 to-orange-500/20">
-                  <Sparkles className="h-4 w-4 text-blue-300" />
+                <div className="flex lg:hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-[#0b101d]/95">
+                  <AgenticOsLogo className="h-6 w-6" />
                 </div>
                 <div className="min-w-0">
                   <h1 className="text-[15px] sm:text-base font-bold text-white whitespace-nowrap">
@@ -773,8 +863,25 @@ export default function AgenticOS() {
                 </div>
               </div>
 
-              {/* Mobile-only top-row quick icons (Lang + Theme + Refresh + Logout) */}
+              {/* Mobile-only top-row quick icons (Inbox + Lang + Theme + Refresh + Logout) */}
               <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setInboxOpen(true)}
+                  aria-label={t.waitingForYou}
+                  className={`pressable relative inline-flex items-center justify-center rounded-xl border p-2 ${
+                    attentionItems.length > 0
+                      ? "border-amber-500/45 bg-amber-500/15 text-amber-300"
+                      : "border-white/10 bg-white/5 text-slate-300"
+                  }`}
+                >
+                  <Inbox className="h-3.5 w-3.5" />
+                  {attentionItems.length > 0 && (
+                    <span className="absolute -top-1 -end-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums">
+                      {attentionItems.length}
+                    </span>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={toggleLocale}
@@ -869,6 +976,26 @@ export default function AgenticOS() {
 
             {/* Desktop / Tablet Action Controls (sm+) */}
             <div className="hidden sm:flex items-center gap-2 shrink-0">
+              {/* Attention Inbox Button */}
+              <button
+                type="button"
+                onClick={() => setInboxOpen(true)}
+                aria-label={t.waitingForYou}
+                title={t.waitingForYou}
+                className={`pressable relative inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${
+                  attentionItems.length > 0
+                    ? "border-amber-500/45 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+                    : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
+                }`}
+              >
+                <Inbox className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{t.waitingForYou}</span>
+                {attentionItems.length > 0 && (
+                  <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none tabular-nums animate-pulse">
+                    {attentionItems.length}
+                  </span>
+                )}
+              </button>
               {/* Language Switcher (EN LTR / HE RTL) */}
               <button
                 type="button"
@@ -987,6 +1114,18 @@ export default function AgenticOS() {
                   >
                     <List className="h-3.5 w-3.5" />
                     {t.modeList}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWorkflowMode("flow")}
+                    className={`pressable inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
+                      workflowMode === "flow"
+                        ? "bg-white/15 text-white"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    <Network className="h-3.5 w-3.5" />
+                    {t.modeFlow}
                   </button>
                 </div>
 
@@ -1467,15 +1606,58 @@ export default function AgenticOS() {
                 </div>
               )}
 
-              {tab === "architecture" && (
-                <ProjectArchitectureView
-                  projects={snapshot.projects}
-                  globalAgents={snapshot.globalAgents}
-                  sessions={snapshot.sessions}
-                  nowMs={nowMs}
-                  initialProjectName={selectedProjectJump}
-                  onSelectSession={setSelectedSession}
-                />
+              {tab === "orchestrator" && (
+                <div className="space-y-4">
+                  <div className="inline-flex rounded-xl border border-white/10 bg-black/50 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setOrchestratorSubTab("missions")}
+                      className={`pressable inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold ${
+                        orchestratorSubTab === "missions"
+                          ? "bg-white/15 text-white"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <Network className="h-3.5 w-3.5 text-emerald-400" />
+                      {t.subOrchestratorMissions}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOrchestratorSubTab("architecture")}
+                      className={`pressable inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold ${
+                        orchestratorSubTab === "architecture"
+                          ? "bg-white/15 text-white"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <Layers className="h-3.5 w-3.5 text-blue-400" />
+                      {t.subProjectsArch}
+                    </button>
+                  </div>
+
+                  {orchestratorSubTab === "missions" ? (
+                    <OrchestratorView
+                      availableModels={snapshot.availableModels ?? []}
+                      projects={snapshot.projects ?? []}
+                      missions={snapshot.missions ?? []}
+                      ledgerSummary={snapshot.ledgerSummary ?? []}
+                      onOpenMissionInFlow={(missionId) => {
+                        setFlowSelection({ kind: "mission", id: missionId });
+                        setWorkflowMode("flow");
+                        setTab("workflows");
+                      }}
+                    />
+                  ) : (
+                    <ProjectArchitectureView
+                      projects={snapshot.projects}
+                      globalAgents={snapshot.globalAgents}
+                      sessions={snapshot.sessions}
+                      nowMs={nowMs}
+                      initialProjectName={selectedProjectJump}
+                      onSelectSession={setSelectedSession}
+                    />
+                  )}
+                </div>
               )}
 
               {tab === "workflows" &&
@@ -1485,6 +1667,13 @@ export default function AgenticOS() {
                     nowMs={nowMs}
                     initialLane={kanbanInitialLane}
                     onSelectSession={setSelectedSession}
+                  />
+                ) : workflowMode === "flow" ? (
+                  <FlowTraceView
+                    sessions={filteredSessions}
+                    missions={snapshot.missions ?? []}
+                    spawnTrees={snapshot.spawnTrees ?? []}
+                    initialSelection={flowSelection}
                   />
                 ) : (
                   <SessionsTreeView
@@ -1544,6 +1733,30 @@ export default function AgenticOS() {
         session={selectedSession}
         nowMs={nowMs}
         onClose={() => setSelectedSession(null)}
+        onViewFlow={(sessionId) => {
+          setFlowSelection({ kind: "session", id: sessionId });
+          setWorkflowMode("flow");
+          setTab("workflows");
+        }}
+      />
+
+      {/* Attention Inbox Drawer */}
+      <AttentionInbox
+        open={inboxOpen}
+        items={attentionItems}
+        nowMs={nowMs}
+        onClose={() => setInboxOpen(false)}
+        onInspectSession={(s) => setSelectedSession(s)}
+        onOpenFlowForSession={(sessionId) => {
+          setFlowSelection({ kind: "session", id: sessionId });
+          setWorkflowMode("flow");
+          setTab("workflows");
+        }}
+        onOpenFlowForMission={(missionId) => {
+          setFlowSelection({ kind: "mission", id: missionId });
+          setWorkflowMode("flow");
+          setTab("workflows");
+        }}
       />
 
       {/* Raycast-Style Command Palette (Ctrl+K) */}
@@ -1559,7 +1772,8 @@ export default function AgenticOS() {
         sessions={snapshot?.sessions ?? []}
         onSelectProject={(name) => {
           setSelectedProjectJump(name);
-          setTab("architecture");
+          setOrchestratorSubTab("architecture");
+          setTab("orchestrator");
         }}
         onSelectSession={(s) => setSelectedSession(s)}
       />

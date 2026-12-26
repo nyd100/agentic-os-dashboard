@@ -4,20 +4,64 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Claude Orange -->
+    <!-- Outer chamfered hexagon command chassis (scaled within Android adaptive safe zone) -->
+    <path
+        android:fillColor="#0B101D"
+        android:pathData="M54,23L80.8,38.5V69.5L54,85L27.2,69.5V38.5L54,23Z"
+        android:strokeWidth="2.8"
+        android:strokeColor="#38BDF8"
+        android:strokeLineJoin="round" />
+
+    <!-- Subtle inner ring -->
+    <path
+        android:pathData="M54,34.5A19.5,19.5 0,1 1,53.99 34.5"
+        android:strokeWidth="1.2"
+        android:strokeColor="#3D94A3B8" />
+
+    <!-- Directional DAG orchestration spokes from core to triad -->
+    <path
+        android:pathData="M54,54L37.1,44.2"
+        android:strokeWidth="2.6"
+        android:strokeColor="#F97316"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,54L70.9,44.2"
+        android:strokeWidth="2.6"
+        android:strokeColor="#3B82F6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,54L54,73.5"
+        android:strokeWidth="2.6"
+        android:strokeColor="#10B981"
+        android:strokeLineCap="round" />
+
+    <!-- Provider satellite nodes -->
+    <!-- Claude Orange (top-left) -->
     <path
         android:fillColor="#F97316"
-        android:pathData="M34,44m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <!-- GPT Green -->
-    <path
-        android:fillColor="#10B981"
-        android:pathData="M54,44m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <!-- Google Blue -->
+        android:strokeWidth="1.8"
+        android:strokeColor="#0B101D"
+        android:pathData="M37.1,38.2A6,6 0,1 1,37.09 38.2" />
+    <!-- Codex Blue (top-right) -->
     <path
         android:fillColor="#3B82F6"
-        android:pathData="M74,44m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
-    <!-- Subtle bar underneath -->
+        android:strokeWidth="1.8"
+        android:strokeColor="#0B101D"
+        android:pathData="M70.9,38.2A6,6 0,1 1,70.89 38.2" />
+    <!-- Antigravity Emerald (bottom) -->
     <path
-        android:fillColor="#E4E4E7"
-        android:pathData="M32,64h44a3,3 0,0 1,0 6h-44a3,3 0,0 1,0 -6z" />
+        android:fillColor="#10B981"
+        android:strokeWidth="1.8"
+        android:strokeColor="#0B101D"
+        android:pathData="M54,67.5A6,6 0,1 1,53.99 67.5" />
+
+    <!-- Central Orchestrator Hub -->
+    <path
+        android:fillColor="#0F172A"
+        android:strokeWidth="2.1"
+        android:strokeColor="#CBD5E1"
+        android:pathData="M54,44.4A9.6,9.6 0,1 1,53.99 44.4" />
+    <path
+        android:fillColor="#E0F2FE"
+        android:pathData="M54,49.0A5.0,5.0 0,1 1,53.99 49.0" />
 </vector>

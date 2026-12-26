@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -14,6 +14,89 @@ import { useI18n } from "@/lib/i18n";
 import type { ProviderId, ProviderSnapshot, SessionLane } from "@/lib/types";
 
 export type DisplayMode = "used" | "remaining";
+
+/**
+ * Custom Agentic OS Logo — "Tri-Node Orchestration Core"
+ * Architectural chamfered hexagon chassis containing a luminous central
+ * Orchestrator hub linked to 3 provider agent nodes (Claude orange,
+ * Codex blue, Antigravity emerald). Sharp at 16px through 512px.
+ */
+export function AgenticOsLogo({ className = "h-5 w-5" }: { className?: string }) {
+  const uid = useId().replace(/:/g, "");
+  const frameGrad = `aos-frame-${uid}`;
+  const coreGrad = `aos-core-${uid}`;
+  const spokeGrad = `aos-spoke-${uid}`;
+
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={frameGrad} x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#94A3B8" stopOpacity="0.9" />
+          <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.7" />
+          <stop offset="100%" stopColor="#10B981" stopOpacity="0.85" />
+        </linearGradient>
+        <radialGradient id={coreGrad} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="55%" stopColor="#BAE6FD" />
+          <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.9" />
+        </radialGradient>
+        <linearGradient id={spokeGrad} x1="32" y1="32" x2="32" y2="54" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#E2E8F0" stopOpacity="0.85" />
+          <stop offset="100%" stopColor="#64748B" stopOpacity="0.35" />
+        </linearGradient>
+      </defs>
+
+      {/* Outer chamfered hexagon command chassis */}
+      <path
+        d="M32 4.5L55.5 18.1V45.9L32 59.5L8.5 45.9V18.1L32 4.5Z"
+        fill="#0B101D"
+        fillOpacity="0.92"
+        stroke={`url(#${frameGrad})`}
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+
+      {/* Inner hairline orbital ring linking the three agent nodes */}
+      <circle
+        cx="32"
+        cy="32"
+        r="17"
+        stroke="#94A3B8"
+        strokeOpacity="0.24"
+        strokeWidth="1.5"
+        strokeDasharray="4 4"
+      />
+
+      {/* Directional DAG orchestration spokes from core to triad */}
+      <path d="M32 32L17.3 23.5" stroke="#F97316" strokeWidth="2.4" strokeLinecap="round" strokeOpacity="0.9" />
+      <path d="M32 32L46.7 23.5" stroke="#3B82F6" strokeWidth="2.4" strokeLinecap="round" strokeOpacity="0.9" />
+      <path d="M32 32L32 49" stroke="#10B981" strokeWidth="2.4" strokeLinecap="round" strokeOpacity="0.9" />
+
+      {/* Provider satellite nodes (Claude Orange / Codex Blue / Antigravity Emerald) */}
+      <circle cx="17.3" cy="23.5" r="5.2" fill="#F97316" stroke="#0B101D" strokeWidth="1.8" />
+      <circle cx="46.7" cy="23.5" r="5.2" fill="#3B82F6" stroke="#0B101D" strokeWidth="1.8" />
+      <circle cx="32" cy="49" r="5.2" fill="#10B981" stroke="#0B101D" strokeWidth="1.8" />
+
+      {/* Outer crisp ring of the central Orchestrator Core */}
+      <circle
+        cx="32"
+        cy="32"
+        r="8.4"
+        fill="#0F172A"
+        stroke={`url(#${spokeGrad})`}
+        strokeWidth="2"
+      />
+      {/* Luminous inner core */}
+      <circle cx="32" cy="32" r="4.6" fill={`url(#${coreGrad})`} />
+    </svg>
+  );
+}
 
 export interface ProviderTheme {
   accentHex: string;

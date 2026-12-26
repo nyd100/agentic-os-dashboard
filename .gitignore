@@ -8,7 +8,9 @@ agentic-os.config.json
 .usage-cache.json
 .claude-quota-cache.json
 .session-parse-cache.json
+.history-cache.json
 .alert-state.json
+.agentic-worktrees/
 sync.log
 *.apk
 android-widget/local.properties

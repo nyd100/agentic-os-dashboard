@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, Languages, Lock, Sparkles, Terminal } from "lucide-react";
+import { AlertTriangle, Languages, Lock, Terminal } from "lucide-react";
+import { AgenticOsLogo } from "@/components/shared";
 import { useI18n } from "@/lib/i18n";
 
 export default function LoginClient({
@@ -46,8 +47,8 @@ export default function LoginClient({
 
         {/* Brand */}
         <div className="flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-sky-500/30 bg-gradient-to-br from-sky-500/20 via-indigo-500/15 to-emerald-500/20 shadow-lg shadow-sky-500/10">
-            <Sparkles className="h-7 w-7 text-sky-300" />
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/[0.12] bg-[#0b101d]/95 shadow-xl shadow-black/50">
+            <AgenticOsLogo className="h-11 w-11" />
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-0.5 text-[11px] font-medium text-emerald-300 mb-3">
             <Lock className="h-3 w-3" />

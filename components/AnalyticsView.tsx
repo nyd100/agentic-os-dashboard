@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -21,6 +22,13 @@ import { ALL_PROVIDERS } from "@/lib/config";
 import { useI18n } from "@/lib/i18n";
 import type { AgentSession, AnalyticsSummary, ProviderId } from "@/lib/types";
 import { formatTokensCompact, formatUsd, PROVIDER_THEMES, ProviderIcon } from "./shared";
+
+const HistoryLakeSection = dynamic(() => import("./HistoryLakeSection"), {
+  ssr: false,
+  loading: () => (
+    <div className="h-32 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.03]" />
+  ),
+});
 
 function heatColor(val: number, max: number): string {
   if (val <= 0) return "bg-white/[0.04]";
@@ -867,6 +875,9 @@ export default function AnalyticsView({
           </div>
         </div>
       )}
+
+      {/* 365-Day Local History Lake (lazily fetched from /api/history) */}
+      <HistoryLakeSection />
     </div>
   );
 }

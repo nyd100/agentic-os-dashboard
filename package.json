@@ -9,7 +9,12 @@
     "start": "next start -H 127.0.0.1 -p 3737",
     "collect": "node scripts/collect.mjs",
     "sync": "node scripts/sync.mjs",
-    "statusline": "node scripts/statusline.mjs"
+    "statusline": "node scripts/statusline.mjs",
+    "index-history": "node scripts/index-history.mjs",
+    "models": "node scripts/discover-models.mjs",
+    "orchestrate": "node scripts/orchestrator.mjs",
+    "ledger": "node scripts/ledger.mjs",
+    "mcp-bridge": "node scripts/agent-bridge-mcp.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.0.0",

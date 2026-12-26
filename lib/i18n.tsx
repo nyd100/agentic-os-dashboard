@@ -276,6 +276,79 @@ export interface Dictionary {
   colBranch: string;
   colProject: string;
   noBranchData: string;
+
+  // v2.0: Attention Inbox, Flow & Trace, Orchestrator Blueprint, History Lake
+  tabOrchestrator: string;
+  subOrchestratorMissions: string;
+  subProjectsArch: string;
+  modeFlow: string;
+  waitingForYou: string;
+  inboxEmpty: string;
+  inboxAttentionCount: (n: number) => string;
+  inboxBlockedReason: string;
+  inboxWaitingReason: string;
+  inboxMissionReview: string;
+  inboxMissionFailed: string;
+  jumpToFlow: string;
+  jumpToSession: string;
+  viewFlowTrace: string;
+  flowGraphTitle: string;
+  traceWaterfallTitle: string;
+  passiveSessions: string;
+  orchestratorMissions: string;
+  spawnTreesLabel: string;
+  nodeInspector: string;
+  worktreeBranch: string;
+  oracleVerdict: string;
+  noFlowData: string;
+  allEvents: string;
+  errorsOnly: string;
+  subagentsOnly: string;
+  toolsOnly: string;
+  readOnlyLocalBadge: string;
+  readOnlyLocalDesc: string;
+  discoveredModelsTitle: string;
+  preFlightPickerTitle: string;
+  selectOrchestrator: string;
+  selectCoder: string;
+  selectFrontend: string;
+  selectReviewer: string;
+  autoBestQuota: string;
+  noneOptional: string;
+  policyLabel: string;
+  policyWorktreePr: string;
+  policyPlanOnly: string;
+  budgetCapUsd: string;
+  maxTurnsLabel: string;
+  oracleGateLabel: string;
+  goalPlaceholder: string;
+  generatedCommand: string;
+  mcpConfigTitle: string;
+  previewDag: string;
+  localMissionsTitle: string;
+  sharedLedgerTitle: string;
+  noMissionsYet: string;
+  noLedgerYet: string;
+  notInstalled: string;
+  openInFlow: string;
+  historyLakeTitle: string;
+  historyLakeSubtitle: string;
+  loadingHistory: string;
+  noHistoryYet: string;
+  indexedSessions: string;
+  heatmap365Title: string;
+  metricSessions: string;
+  metricCost: string;
+  metricTokens: string;
+  modelScorecardTitle: string;
+  costPerTurn: string;
+  errorRate: string;
+  avgDuration: string;
+  fileHotspotsTitle: string;
+  archiveSearchTitle: string;
+  archiveSearchPlaceholder: string;
+  editsCount: (n: number) => string;
+  quotaTrendTitle: string;
 }
 
 const EN: Dictionary = {
@@ -547,6 +620,78 @@ const EN: Dictionary = {
   colBranch: "Branch",
   colProject: "Project",
   noBranchData: "No Git branch metadata recorded yet.",
+
+  tabOrchestrator: "Orchestrator",
+  subOrchestratorMissions: "Blueprint & Missions",
+  subProjectsArch: "Projects",
+  modeFlow: "Flow & Trace",
+  waitingForYou: "Waiting for You",
+  inboxEmpty: "All clear — no blocked sessions, errors, or missions awaiting review.",
+  inboxAttentionCount: (n) => `${n} need attention`,
+  inboxBlockedReason: "Needs attention / error loop detected",
+  inboxWaitingReason: "Waiting for input or next turn",
+  inboxMissionReview: "Isolated worktree ready for review",
+  inboxMissionFailed: "Local mission failed",
+  jumpToFlow: "Flow Graph",
+  jumpToSession: "Inspect",
+  viewFlowTrace: "View Flow & Trace",
+  flowGraphTitle: "Execution Flow Graph (DAG)",
+  traceWaterfallTitle: "Session Trace Waterfall",
+  passiveSessions: "Sessions",
+  orchestratorMissions: "Missions",
+  spawnTreesLabel: "Spawn Trees",
+  nodeInspector: "Node Inspector",
+  worktreeBranch: "Worktree Branch",
+  oracleVerdict: "Oracle Verdict",
+  noFlowData: "No multi-step flow or subagent graph data available yet.",
+  allEvents: "All",
+  errorsOnly: "Errors",
+  subagentsOnly: "Subagents",
+  toolsOnly: "Tools",
+  readOnlyLocalBadge: "Read-Only Web UI · Local-Only Execution",
+  readOnlyLocalDesc: "No remote commands ever run from Vercel. Pick from your actually installed models below, then copy & run the generated command locally on your machine.",
+  discoveredModelsTitle: "Discovered Local Models & Live Quotas",
+  preFlightPickerTitle: "Pre-Flight Model Picker & Mission Blueprint",
+  selectOrchestrator: "Orchestrator Model",
+  selectCoder: "Coder Worker Model",
+  selectFrontend: "Frontend / UI Worker (Optional)",
+  selectReviewer: "Oracle / Reviewer Model",
+  autoBestQuota: "Auto (Highest Remaining Quota)",
+  noneOptional: "None",
+  policyLabel: "Execution Policy",
+  policyWorktreePr: "worktree-pr (Isolated Branch)",
+  policyPlanOnly: "plan-only (Analyze Only)",
+  budgetCapUsd: "Budget Cap ($)",
+  maxTurnsLabel: "Max Turns",
+  oracleGateLabel: "Cross-Model Oracle Review Gate",
+  goalPlaceholder: "Describe the feature, fix, or refactor goal...",
+  generatedCommand: "Copy-Ready Local CLI Command",
+  mcpConfigTitle: "MCP Bridge Config (Cross-Model Tool Calling)",
+  previewDag: "Live Blueprint DAG Preview",
+  localMissionsTitle: "Local Orchestrator Missions",
+  sharedLedgerTitle: "Shared Project Ledger",
+  noMissionsYet: "No local missions recorded yet. Run `npm run orchestrate` locally to start.",
+  noLedgerYet: "No ledger entries yet. Add decisions via `npm run ledger -- add ...`.",
+  notInstalled: "Not installed",
+  openInFlow: "Open DAG",
+  historyLakeTitle: "Local History Lake (365 Days)",
+  historyLakeSubtitle: "Aggregated locally in SQLite · zero raw conversation bodies uploaded",
+  loadingHistory: "Loading 365-day history lake...",
+  noHistoryYet: "No History Lake synced yet. Run `npm run index-history` or `npm run sync` locally.",
+  indexedSessions: "Indexed Sessions",
+  heatmap365Title: "365-Day Activity Heatmap",
+  metricSessions: "Sessions",
+  metricCost: "Cost ($)",
+  metricTokens: "Tokens",
+  modelScorecardTitle: "Model Efficiency Scorecard",
+  costPerTurn: "Cost / Turn",
+  errorRate: "Error %",
+  avgDuration: "Avg Duration",
+  fileHotspotsTitle: "Top Edited File Hotspots",
+  archiveSearchTitle: "Cross-Agent Historical Archive",
+  archiveSearchPlaceholder: "Search across historical sessions, projects, models...",
+  editsCount: (n) => `${n} edits`,
+  quotaTrendTitle: "90-Day Quota Saturation Trend",
 };
 
 const HE: Dictionary = {
@@ -815,6 +960,78 @@ const HE: Dictionary = {
   colBranch: "Branch",
   colProject: "פרויקט",
   noBranchData: "אין עדיין נתוני ענפי Git בסשנים האחרונים.",
+
+  tabOrchestrator: "אורקסטרטור",
+  subOrchestratorMissions: "תכנון ומשימות",
+  subProjectsArch: "פרויקטים",
+  modeFlow: "זרימה ו־Trace",
+  waitingForYou: "ממתין לך",
+  inboxEmpty: "הכל נקי — אין סשנים תקועים, שגיאות או משימות שממתינות לאישור.",
+  inboxAttentionCount: (n) => `${n} דורשים טיפול`,
+  inboxBlockedReason: "דורש תשומת לב / זוהתה לולאת שגיאות",
+  inboxWaitingReason: "ממתין לקלט או לצעד הבא",
+  inboxMissionReview: "ענף Worktree מבודד מוכן לבדיקה",
+  inboxMissionFailed: "משימה לוקאלית נכשלה",
+  jumpToFlow: "תרשים זרימה",
+  jumpToSession: "פתח סשן",
+  viewFlowTrace: "הצג זרימה ו־Trace",
+  flowGraphTitle: "תרשים זרימת משימה (DAG)",
+  traceWaterfallTitle: "מפל שלבי הרצה (Trace Waterfall)",
+  passiveSessions: "סשנים",
+  orchestratorMissions: "משימות",
+  spawnTreesLabel: "עצי האצלה",
+  nodeInspector: "פרטי צומת",
+  worktreeBranch: "ענף Worktree",
+  oracleVerdict: "פסק דין Oracle",
+  noFlowData: "אין עדיין נתוני זרימה או תת־סוכנים להצגה.",
+  allEvents: "הכל",
+  errorsOnly: "שגיאות",
+  subagentsOnly: "תת־סוכנים",
+  toolsOnly: "כלים",
+  readOnlyLocalBadge: "דשבורד לקריאה בלבד · הרצה לוקאלית בלבד",
+  readOnlyLocalDesc: "אין שום הרצת פקודות מרחוק דרך Vercel. בחר מודלים מתוך מה שמותקן בפועל אצלך במחשב, והעתק את הפקודה להרצה לוקאלית.",
+  discoveredModelsTitle: "מודלים זמינים במחשב ומכסות חיות",
+  preFlightPickerTitle: "בחירת מודלים מראש ותכנון משימה (Blueprint)",
+  selectOrchestrator: "מודל מנצח (Orchestrator)",
+  selectCoder: "מודל מבצע (Coder)",
+  selectFrontend: "מודל UI / Frontend (אופציונלי)",
+  selectReviewer: "מודל מבקר (Oracle / Reviewer)",
+  autoBestQuota: "אוטומטי (הכי הרבה מכסה פנויה)",
+  noneOptional: "ללא",
+  policyLabel: "מדיניות הרצה",
+  policyWorktreePr: "worktree-pr (ענף מבודד לאישור)",
+  policyPlanOnly: "plan-only (תכנון וניתוח בלבד)",
+  budgetCapUsd: "תקרת תקציב ($)",
+  maxTurnsLabel: "מקסימום צעדים",
+  oracleGateLabel: "שער ביקורת Oracle ממודל אחר",
+  goalPlaceholder: "תאר את הפיצ׳ר, התיקון או הריפקטור...",
+  generatedCommand: "פקודת CLI מוכנה להרצה לוקאלית",
+  mcpConfigTitle: "הגדרת MCP Bridge (חיבור בין מודלים)",
+  previewDag: "תצוגה מקדימה של תרשים ה־DAG",
+  localMissionsTitle: "משימות אורקסטרטור לוקאליות",
+  sharedLedgerTitle: "יומן החלטות משותף (Ledger)",
+  noMissionsYet: "אין עדיין משימות לוקאליות. הרץ `npm run orchestrate` במחשב שלך.",
+  noLedgerYet: "אין עדיין רשומות ביומן. הוסף החלטות עם `npm run ledger -- add ...`.",
+  notInstalled: "לא מותקן",
+  openInFlow: "פתח DAG",
+  historyLakeTitle: "אגם ההיסטוריה הלוקאלית (365 יום)",
+  historyLakeSubtitle: "מאוגרג מקומית ב־SQLite · אפס תוכן שיחות גולמי מועלה לענן",
+  loadingHistory: "טוען היסטוריית 365 יום...",
+  noHistoryYet: "טרם סונכרנה היסטוריה מורחבת. הרץ `npm run index-history` או `npm run sync` מקומית.",
+  indexedSessions: "סשנים מאונדקסים",
+  heatmap365Title: "מפת חום פעילות ל־365 יום",
+  metricSessions: "סשנים",
+  metricCost: "עלות ($)",
+  metricTokens: "טוקנים",
+  modelScorecardTitle: "כרטיס יעילות מודלים",
+  costPerTurn: "עלות / תור",
+  errorRate: "% שגיאות",
+  avgDuration: "משך ממוצע",
+  fileHotspotsTitle: "קבצים חמים (נערכים בתדירות גבוהה)",
+  archiveSearchTitle: "חיפוש היסטורי חוצה־סוכנים",
+  archiveSearchPlaceholder: "חפש לפי סשן, פרויקט או מודל...",
+  editsCount: (n) => `${n} עריכות`,
+  quotaTrendTitle: "מגמת עומס מכסות (90 יום)",
 };
 
 const DICTS: Record<Locale, Dictionary> = { en: EN, he: HE };

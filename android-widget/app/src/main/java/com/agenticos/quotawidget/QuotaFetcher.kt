@@ -33,7 +33,8 @@ data class QuotaData(
     val hasCursor: Boolean = false,
     val cursorUsed: Int = 0,
     val cursorReset: String = "—",
-    val cursorCredits: String = "—"
+    val cursorCredits: String = "—",
+    val attentionCount: Int = 0
 )
 
 object QuotaFetcher {
@@ -139,7 +140,8 @@ object QuotaFetcher {
             hasCursor = cursor != null,
             cursorUsed = cursor?.optDouble("fiveHourUsed", 0.0)?.roundToInt() ?: 0,
             cursorReset = formatShortReset(cursor?.optString("fiveHourResetIn", "—") ?: "—"),
-            cursorCredits = cursor?.optString("credits", "—") ?: "—"
+            cursorCredits = cursor?.optString("credits", "—") ?: "—",
+            attentionCount = json.optInt("attentionCount", 0)
         )
     }
 

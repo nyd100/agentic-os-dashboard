@@ -275,6 +275,174 @@ export interface HistoryPoint {
   activeSessions?: number;
 }
 
+export interface DiscoveredModel {
+  id: string;
+  label: string;
+  provider: ProviderId;
+  installed: boolean;
+  available: boolean;
+  isDefault?: boolean;
+  source: "cli" | "cache" | "quota" | "history" | "config";
+  fiveHourRemainingPct: number | null;
+  weeklyRemainingPct: number | null;
+  status: ProviderStatus | "not_installed";
+  recommendedRoles: Array<"orchestrator" | "coder" | "reviewer" | "fast">;
+}
+
+export interface MissionNode {
+  id: string;
+  role: "orchestrator" | "coder" | "frontend" | "tester" | "reviewer" | "worker";
+  label: string;
+  provider: ProviderId;
+  model: string;
+  status: "queued" | "running" | "waiting_approval" | "done" | "failed" | "aborted";
+  dependsOn: string[];
+  worktreeBranch?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  durationSec?: number;
+  turns?: number;
+  tokens?: number;
+  estimatedCostUsd?: number;
+  diffSummary?: string | null;
+  outputSummary?: string | null;
+  error?: string | null;
+}
+
+export interface MissionEdge {
+  from: string;
+  to: string;
+  kind: "delegates" | "depends_on" | "reviews" | "handoff";
+}
+
+export interface LocalMission {
+  id: string;
+  project: string;
+  goal: string;
+  policy: "plan-only" | "worktree-pr";
+  status: "planned" | "running" | "completed" | "failed" | "aborted" | "awaiting_review";
+  startedAt: string;
+  updatedAt: string;
+  orchestratorModel: string;
+  guardrails: {
+    maxCostUsd: number;
+    maxTurns: number;
+    timeoutMin: number;
+    oracleEnabled: boolean;
+  };
+  budgetUsedUsd: number;
+  nodes: MissionNode[];
+  edges: MissionEdge[];
+  oracleVerdict?: {
+    status: "pass" | "fail" | "skipped";
+    model: string;
+    summary: string;
+    findings?: string[];
+  } | null;
+}
+
+export interface LedgerSummaryItem {
+  id: string;
+  project: string;
+  kind: "decision" | "convention" | "pitfall" | "handoff";
+  title: string;
+  authorProvider?: ProviderId;
+  authorModel?: string | null;
+  createdAt: string;
+}
+
+export interface SpawnGraphNode {
+  id: string;
+  parentId: string | null;
+  label: string;
+  role?: string | null;
+  model?: string | null;
+  status: "active" | "completed" | "error";
+  tokens?: number;
+  toolCalls?: number;
+}
+
+export interface SpawnGraphTree {
+  rootId: string;
+  provider: ProviderId;
+  title: string;
+  project: string;
+  lastActivityAt: string;
+  nodes: SpawnGraphNode[];
+}
+
+export interface HistoryDailyRollup {
+  date: string;
+  sessions: number;
+  tokens: number;
+  costUsd: number;
+  errors: number;
+  byProvider: Partial<
+    Record<ProviderId, { sessions: number; tokens: number; costUsd: number }>
+  >;
+}
+
+export interface HistoryModelScore {
+  model: string;
+  provider: ProviderId;
+  sessions: number;
+  avgDurationSec: number;
+  totalTokens: number;
+  totalCostUsd: number;
+  costPerTurn: number;
+  cacheHitPct: number;
+  errorRatePct: number;
+}
+
+export interface HistoryProjectRollup {
+  project: string;
+  providers: ProviderId[];
+  sessions: number;
+  tokens: number;
+  costUsd: number;
+  lastActivityAt: string;
+}
+
+export interface HistoryFileHotspot {
+  file: string;
+  project: string;
+  provider: ProviderId;
+  edits: number;
+  errors: number;
+  lastEditedAt: string;
+}
+
+export interface HistoryArchiveEntry {
+  id: string;
+  provider: ProviderId;
+  title: string;
+  project: string;
+  gitBranch?: string | null;
+  model?: string | null;
+  lastActivityAt: string;
+  durationSec: number;
+  turnsCount: number;
+  toolCallsCount: number;
+  errorCount: number;
+  tokensTotal: number;
+  estimatedCostUsd: number;
+  subagentsCount: number;
+}
+
+export interface HistoryLakePayload {
+  version: 1;
+  updatedAt: string;
+  totalIndexedSessions: number;
+  dateRange: { earliest: string | null; latest: string | null };
+  dailyRollups: HistoryDailyRollup[];
+  quotaTimeseries: HistoryPoint[];
+  modelScorecard: HistoryModelScore[];
+  projectRollups: HistoryProjectRollup[];
+  fileHotspots: HistoryFileHotspot[];
+  recentArchive: HistoryArchiveEntry[];
+  spawnTrees?: SpawnGraphTree[];
+}
+
 export interface UsageSnapshot {
   version: 2;
   updatedAt: string;
@@ -287,6 +455,10 @@ export interface UsageSnapshot {
   system: SystemTelemetry;
   analytics: AnalyticsSummary;
   history?: HistoryPoint[];
+  availableModels?: DiscoveredModel[];
+  missions?: LocalMission[];
+  ledgerSummary?: LedgerSummaryItem[];
+  spawnTrees?: SpawnGraphTree[];
 }
 
 export interface AuthUser {

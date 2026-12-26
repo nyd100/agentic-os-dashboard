@@ -23,8 +23,8 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // POST /api/usage uses Bearer SYNC_SECRET authentication (handled inside route handler)
-  if (pathname === "/api/usage" && req.method === "POST") {
+  // POST /api/usage and POST /api/history use Bearer SYNC_SECRET authentication (handled inside route handlers)
+  if ((pathname === "/api/usage" || pathname === "/api/history") && req.method === "POST") {
     return NextResponse.next();
   }
 
@@ -47,5 +47,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/api/usage", "/api/widget-config", "/login"],
+  matcher: ["/", "/api/usage", "/api/history", "/api/widget-config", "/login"],
 };

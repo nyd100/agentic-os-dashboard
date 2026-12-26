@@ -307,6 +307,36 @@ Replace `"REPLACE_WITH_YOUR_APK_SHA256_FINGERPRINT"` in `public/.well-known/asse
 
 ---
 
+## What's New in v2.0.0
+
+- **Custom Tri-Node Orchestration Core Logo** — bespoke geometric brand mark across web UI, login screen, PWA icons (`192`/`512`), and Android launcher vector drawable.
+- **Local History Lake (`npm run index-history`)** — incremental SQLite indexer (`~/.agentic-os/history.sqlite`) aggregating up to **365 days** of Claude, Codex (`state_5.sqlite`), Antigravity (`conversation_summaries.db`), Gemini CLI, Cursor, and OpenCode history with **zero raw conversation text uploaded**. Served separately via `/api/history` with `ETag`/`304`, powering a 365-day heatmap, 30/90/365d trend chart, sortable **Model Efficiency Scorecard**, sanitized **File Hotspots**, and cross-agent search over the latest 350 historical sessions.
+- **Flow & Trace DAG (`Workflows → Flow & Trace`)** — interactive SVG DAG canvas (plus responsive mobile step-tree) and Langfuse-style Trace Waterfall for live sessions, SQLite spawn trees, and local orchestrator missions.
+- **Waiting-for-You Attention Inbox + Android Widget Badge** — live header drawer aggregating blocked sessions, error loops, and missions awaiting review, plus a compact `⚠ N` attention badge on both Android home-screen widgets (Dark & Light).
+- **Local Cross-Model Orchestrator (`npm run orchestrate`) & Pre-Flight Model Picker** — discovers **actually installed models and live quotas** (`npm run models`), lets you choose Orchestrator, Coder, Frontend, and Cross-Model Oracle reviewer models beforehand (or `auto`), isolates every worker in a Git Worktree (`worktree-pr` default; `plan-only` optional), shares project decisions via SQLite ledger (`npm run ledger`), and exposes a zero-dependency stdio MCP server (`npm run mcp-bridge`).
+- **100% Read-Only Cloud Guarantee Preserved** — Vercel exposes zero command execution endpoints. The dashboard's Orchestrator Blueprint Builder generates a copy-ready local CLI command you run on your own machine.
+
+### Quick Local Commands (v2.0.0)
+
+```bash
+# Discover locally installed models & live quotas
+npm run models
+
+# Incrementally index local agent history into ~/.agentic-os/history.sqlite
+npm run index-history
+
+# Launch interactive local cross-model orchestrator (default policy: worktree-pr)
+npm run orchestrate
+
+# Validate a mission blueprint without invoking any agent CLIs
+npm run orchestrate -- --project . --goal "Add health check" --orchestrator auto --coder auto --reviewer auto --policy worktree-pr --dry-run
+
+# Add a shared project decision to the local SQLite ledger
+npm run ledger -- add --project my-app --kind decision --title "Use ETag polling on API routes"
+```
+
+---
+
 ## License
 
 Released under the [MIT License](LICENSE).

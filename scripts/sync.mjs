@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluateAndSendAlerts } from "./alerts.mjs";
 import { collectAll } from "./collect.mjs";
+import { indexLocalHistory } from "./index-history.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
@@ -91,5 +92,35 @@ try {
   }
 } catch (err) {
   console.error("[sync] Alert dispatch error (non-fatal):", err.message);
+}
+
+// Incremental Local History Lake indexing + separate cloud push (non-fatal)
+if (!process.argv.includes("--no-history")) {
+  try {
+    const historyPayload = await indexLocalHistory({ snapshot, projectRoot });
+    if (historyPayload) {
+      const historyEndpoint = syncUrl.replace(/\/+$/, "") + "/api/history";
+      const hRes = await fetch(historyEndpoint, {
+        method: "POST",
+        redirect: "error",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${syncSecret}`,
+        },
+        body: JSON.stringify(historyPayload),
+        signal: AbortSignal.timeout(25000),
+      });
+      if (hRes.ok) {
+        const hJson = await hRes.json().catch(() => ({}));
+        console.log(
+          `[sync] History Lake synced! indexed=${hJson.totalIndexedSessions ?? historyPayload.totalIndexedSessions} | days=${hJson.dailyRollupsCount ?? historyPayload.dailyRollups.length}`
+        );
+      } else {
+        console.error(`[sync] History Lake push skipped (HTTP ${hRes.status}).`);
+      }
+    }
+  } catch (err) {
+    console.error("[sync] History Lake sync error (non-fatal):", err.message);
+  }
 }
 process.exit(0);

@@ -74,6 +74,15 @@ class AgenticBarsWidgetProvider : AppWidgetProvider() {
                 if (data.staleMinutes <= 1) context.getString(R.string.widget_now)
                 else context.getString(R.string.widget_mins_ago, data.staleMinutes)
             )
+            if (data.attentionCount > 0) {
+                views.setViewVisibility(R.id.bars_attention_badge, android.view.View.VISIBLE)
+                views.setTextViewText(
+                    R.id.bars_attention_badge,
+                    context.getString(R.string.widget_attention_badge, data.attentionCount)
+                )
+            } else {
+                views.setViewVisibility(R.id.bars_attention_badge, android.view.View.GONE)
+            }
 
             fun resetLabel(raw: String): String {
                 val s = raw.trim()
