@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { evaluateAndSendAlerts } from "./alerts.mjs";
 import { collectAll } from "./collect.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -82,4 +83,13 @@ const statusLine = Object.entries(snapshot.providers || {})
   .map(([id, p]) => `${id}=${p?.status ?? "unknown"}`)
   .join(", ");
 console.log(`[sync] Success! Providers: ${statusLine} | history=${result.historyCount ?? "?"}`);
+
+try {
+  const alertRes = await evaluateAndSendAlerts(snapshot, projectRoot);
+  if (alertRes?.sent > 0) {
+    console.log(`[sync] Sent ${alertRes.sent} alert transition(s).`);
+  }
+} catch (err) {
+  console.error("[sync] Alert dispatch error (non-fatal):", err.message);
+}
 process.exit(0);

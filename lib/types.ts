@@ -1,4 +1,10 @@
-export type ProviderId = "claude" | "codex" | "antigravity" | "cursor";
+export type ProviderId =
+  | "claude"
+  | "codex"
+  | "antigravity"
+  | "cursor"
+  | "gemini-cli"
+  | "opencode";
 
 export type ProviderStatus = "ok" | "signed_out" | "error";
 
@@ -174,6 +180,26 @@ export interface SystemTelemetry {
   enabledPlugins?: string[];
 }
 
+export interface WasteFinding {
+  id: string;
+  severity: "high" | "medium" | "tip";
+  kind: "instruction_bloat" | "mcp_overhead" | "low_cache" | "opus_overkill" | "error_loop";
+  title: string;
+  detail: string;
+  target?: string;
+  metric?: string;
+}
+
+export interface BranchCostItem {
+  branch: string;
+  project: string;
+  providers: ProviderId[];
+  sessions: number;
+  tokens: number;
+  estimatedCostUsd: number;
+  lastActivityAt: string;
+}
+
 export interface ErrorHotspot {
   sessionId: string;
   provider: ProviderId;
@@ -229,6 +255,8 @@ export interface AnalyticsSummary {
   }>;
   hourlyHeatmap?: number[][]; // 7 days (Sun..Sat) x 24 hours
   errorHotspots?: ErrorHotspot[];
+  wasteCheckup?: WasteFinding[];
+  byBranch?: BranchCostItem[];
 }
 
 export interface HistoryPoint {

@@ -5,6 +5,15 @@ export const ALL_PROVIDERS: readonly ProviderId[] = [
   "codex",
   "antigravity",
   "cursor",
+  "gemini-cli",
+  "opencode",
+] as const;
+
+export const DEFAULT_ENABLED_PROVIDERS: readonly ProviderId[] = [
+  "claude",
+  "codex",
+  "antigravity",
+  "cursor",
 ] as const;
 
 export function getAppName(): string {
@@ -20,7 +29,7 @@ export function isValidProviderId(val: string): val is ProviderId {
 }
 
 export function parseEnabledProviders(raw?: string | null): ProviderId[] {
-  if (!raw || typeof raw !== "string") return [...ALL_PROVIDERS];
+  if (!raw || typeof raw !== "string") return [...DEFAULT_ENABLED_PROVIDERS];
   const seen = new Set<ProviderId>();
   for (const part of raw.split(",")) {
     const id = part.trim().toLowerCase();
@@ -28,7 +37,7 @@ export function parseEnabledProviders(raw?: string | null): ProviderId[] {
       seen.add(id);
     }
   }
-  return seen.size > 0 ? [...seen] : [...ALL_PROVIDERS];
+  return seen.size > 0 ? [...seen] : [...DEFAULT_ENABLED_PROVIDERS];
 }
 
 export function getEnabledProviders(): ProviderId[] {

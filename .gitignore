@@ -7,6 +7,8 @@ node_modules/
 agentic-os.config.json
 .usage-cache.json
 .claude-quota-cache.json
+.session-parse-cache.json
+.alert-state.json
 sync.log
 *.apk
 android-widget/local.properties

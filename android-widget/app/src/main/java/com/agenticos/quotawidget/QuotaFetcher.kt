@@ -1,8 +1,10 @@
 package com.agenticos.quotawidget
 
+import android.content.Context
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.math.roundToInt
 
 data class QuotaData(
@@ -28,6 +30,7 @@ data class QuotaData(
     val googleReset5h: String,
     val googleReset7d: String,
     val googleCredits: String,
+    val hasCursor: Boolean = false,
     val cursorUsed: Int = 0,
     val cursorReset: String = "—",
     val cursorCredits: String = "—"
@@ -36,10 +39,11 @@ data class QuotaData(
 object QuotaFetcher {
     private const val PREFS_NAME = "agentic_os_prefs"
     private const val KEY_LAST_JSON = "last_quota_json"
+    private const val KEY_LAST_ETAG = "last_quota_etag"
 
-    fun loadCached(context: android.content.Context): QuotaData? {
+    fun loadCached(context: Context): QuotaData? {
         return try {
-            val raw = context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_LAST_JSON, null) ?: return null
             parseQuotaJson(raw)
         } catch (_: Exception) {
@@ -47,13 +51,16 @@ object QuotaFetcher {
         }
     }
 
-    fun fetch(context: android.content.Context? = null): QuotaData {
+    fun fetch(context: Context? = null): QuotaData {
         // Send the widget token in the Authorization header instead of the URL query string,
-        // so it never lands in server/proxy access logs.
+        // and send If-None-Match ETag to save mobile bandwidth & battery (HTTP 304).
         val rawUrl = BuildConfig.WIDGET_API_URL
         val parsed = android.net.Uri.parse(rawUrl)
         val token = parsed.getQueryParameter("token")
         val cleanUrl = parsed.buildUpon().clearQuery().build().toString()
+        val prefs = context?.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedEtag = prefs?.getString(KEY_LAST_ETAG, null)
+
         val conn = (URL(cleanUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 10_000
@@ -63,18 +70,27 @@ object QuotaFetcher {
             if (!token.isNullOrBlank()) {
                 setRequestProperty("Authorization", "Bearer $token")
             }
+            if (!savedEtag.isNullOrBlank()) {
+                setRequestProperty("If-None-Match", savedEtag)
+            }
         }
         try {
             val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_NOT_MODIFIED && context != null) {
+                val cached = loadCached(context)
+                if (cached != null) return cached
+            }
             if (code !in 200..299) {
                 throw RuntimeException("HTTP $code")
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val etag = conn.getHeaderField("ETag")
             val parsedData = parseQuotaJson(body)
-            if (context != null) {
+            if (prefs != null) {
                 try {
-                    context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
-                        .edit().putString(KEY_LAST_JSON, body).apply()
+                    val editor = prefs.edit().putString(KEY_LAST_JSON, body)
+                    if (!etag.isNullOrBlank()) editor.putString(KEY_LAST_ETAG, etag)
+                    editor.apply()
                 } catch (_: Exception) {
                 }
             }
@@ -94,7 +110,6 @@ object QuotaFetcher {
 
         val gGem7d = agy?.optDouble("geminiWeeklyUsed", 0.0)?.roundToInt() ?: 0
         val g3p7d = agy?.optDouble("thirdPartyWeeklyUsed", 0.0)?.roundToInt() ?: 0
-        // Primary Google weekly dial always reflects Google's Gemini models
         val gPrimary7d = gGem7d
         val gReset7d = agy?.optString("geminiWeeklyResetIn", "—") ?: "—"
 
@@ -106,35 +121,50 @@ object QuotaFetcher {
             recommendedId = rec?.optString("id", "") ?: "",
             claude5h = claude?.optDouble("fiveHourUsed", 0.0)?.roundToInt() ?: 0,
             claude7d = claude?.optDouble("weeklyUsed", 0.0)?.roundToInt() ?: 0,
-            claudeReset5h = formatShortHe(claude?.optString("fiveHourResetIn", "—") ?: "—"),
-            claudeReset7d = formatShortHe(claude?.optString("weeklyResetIn", "—") ?: "—"),
+            claudeReset5h = formatShortReset(claude?.optString("fiveHourResetIn", "—") ?: "—"),
+            claudeReset7d = formatShortReset(claude?.optString("weeklyResetIn", "—") ?: "—"),
             claudeCredits = claude?.optString("credits", "—") ?: "—",
             codex5h = codex?.optDouble("fiveHourUsed", 0.0)?.roundToInt() ?: 0,
             codex7d = codex?.optDouble("weeklyUsed", 0.0)?.roundToInt() ?: 0,
-            codexReset5h = formatShortHe(codex?.optString("fiveHourResetIn", "—") ?: "—"),
-            codexReset7d = formatShortHe(codex?.optString("weeklyResetIn", "—") ?: "—"),
+            codexReset5h = formatShortReset(codex?.optString("fiveHourResetIn", "—") ?: "—"),
+            codexReset7d = formatShortReset(codex?.optString("weeklyResetIn", "—") ?: "—"),
             codexCredits = codex?.optString("credits", "—") ?: "—",
             googleGem5h = agy?.optDouble("gemini5hUsed", 0.0)?.roundToInt() ?: 0,
             googleGem7d = gGem7d,
             google3p7d = g3p7d,
             googleWeeklyPeak = gPrimary7d,
-            googleReset5h = formatShortHe(agy?.optString("gemini5hResetIn", "—") ?: "—"),
-            googleReset7d = formatShortHe(gReset7d),
+            googleReset5h = formatShortReset(agy?.optString("gemini5hResetIn", "—") ?: "—"),
+            googleReset7d = formatShortReset(gReset7d),
             googleCredits = agy?.optString("credits", "—") ?: "—",
+            hasCursor = cursor != null,
             cursorUsed = cursor?.optDouble("fiveHourUsed", 0.0)?.roundToInt() ?: 0,
-            cursorReset = formatShortHe(cursor?.optString("fiveHourResetIn", "—") ?: "—"),
+            cursorReset = formatShortReset(cursor?.optString("fiveHourResetIn", "—") ?: "—"),
             cursorCredits = cursor?.optString("credits", "—") ?: "—"
         )
     }
 
-    private fun formatShortHe(raw: String): String {
+    private fun isHebrewLocale(): Boolean {
+        val lang = Locale.getDefault().language.lowercase(Locale.ROOT)
+        return lang == "he" || lang == "iw"
+    }
+
+    private fun formatShortReset(raw: String): String {
         val s = raw.trim()
-        if (s.isEmpty() || s == "—" || s == "null") return "פנוי"
+        val he = isHebrewLocale()
+        if (s.isEmpty() || s == "—" || s == "null") {
+            return if (he) "פנוי" else "Free"
+        }
+        if (s == "עכשיו") {
+            return if (he) "עכשיו" else "Now"
+        }
+        if (he) {
+            return s
+                .replace("d ", "י׳ ")
+                .replace("h ", "ש׳ ")
+                .replace(Regex("d$"), "י׳")
+                .replace(Regex("h$"), "ש׳")
+                .replace(Regex("m$"), "ד׳")
+        }
         return s
-            .replace("d ", "י׳ ")
-            .replace("h ", "ש׳ ")
-            .replace(Regex("d$"), "י׳")
-            .replace(Regex("h$"), "ש׳")
-            .replace(Regex("m$"), "ד׳")
     }
 }

@@ -67,18 +67,39 @@ export function computeBurnRate(
   return { ratePerHour, etaExhaustHours, willHitBeforeReset };
 }
 
+function computePacing(
+  bucket: QuotaBucket | null,
+  windowHours: number,
+  nowMs: number
+): { status: "fast" | "under" | "on"; ratio: number } | null {
+  if (!bucket?.resetsAt || typeof bucket.usedPercent !== "number" || bucket.usedPercent <= 0) {
+    return null;
+  }
+  const windowMs = windowHours * 3_600_000;
+  const remainingMs = new Date(bucket.resetsAt).getTime() - nowMs;
+  if (Number.isNaN(remainingMs) || remainingMs <= 0 || remainingMs >= windowMs) return null;
+  const elapsedPct = ((windowMs - remainingMs) / windowMs) * 100;
+  if (elapsedPct < 8) return null;
+  const ratio = Math.round((bucket.usedPercent / elapsedPct) * 10) / 10;
+  if (ratio >= 1.35) return { status: "fast", ratio };
+  if (ratio <= 0.7 && elapsedPct >= 25) return { status: "under", ratio };
+  return { status: "on", ratio };
+}
+
 function FlatQuotaRow({
   title,
   bucket,
   providerId,
   displayMode,
   nowMs,
+  windowHours,
 }: {
   title: string;
   bucket: QuotaBucket | null;
   providerId: ProviderId;
   displayMode: DisplayMode;
   nowMs: number;
+  windowHours?: number;
 }) {
   const { t, locale } = useI18n();
   const theme = PROVIDER_THEMES[providerId];
@@ -98,6 +119,7 @@ function FlatQuotaRow({
       : `${t.usedWord} ${formatPercent(bucket.usedPercent)}`;
   const exactReset = formatResetExact(bucket.resetsAt, locale);
   const isNearLimit = bucket.usedPercent >= 85;
+  const pacing = windowHours ? computePacing(bucket, windowHours, nowMs) : null;
   const scaleX = Math.max(shownPercent > 0 ? 0.02 : 0, Math.min(1, shownPercent / 100));
 
   return (
@@ -106,6 +128,24 @@ function FlatQuotaRow({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
           <span className="text-xs font-semibold text-zinc-100">{title}</span>
           <span className="text-[11px] text-slate-400 tabular-nums">({secondaryLabel})</span>
+          {pacing && (
+            <span
+              title={t.pacingLabel}
+              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                pacing.status === "fast"
+                  ? "bg-amber-500/20 text-amber-300"
+                  : pacing.status === "under"
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-white/[0.06] text-slate-300"
+              }`}
+            >
+              {pacing.status === "fast"
+                ? t.pacingFast(pacing.ratio)
+                : pacing.status === "under"
+                  ? t.pacingUnder
+                  : t.pacingOn}
+            </span>
+          )}
           {isNearLimit && (
             <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">
               {t.nearLimit}
@@ -296,6 +336,7 @@ export function ProviderQuotaCard({
                       providerId={provider.provider}
                       displayMode={displayMode}
                       nowMs={nowMs}
+                      windowHours={5}
                     />
                     <FlatQuotaRow
                       title={t.windowWeekly}
@@ -303,6 +344,7 @@ export function ProviderQuotaCard({
                       providerId={provider.provider}
                       displayMode={displayMode}
                       nowMs={nowMs}
+                      windowHours={168}
                     />
                   </div>
                 ))}
@@ -315,6 +357,7 @@ export function ProviderQuotaCard({
                   providerId={provider.provider}
                   displayMode={displayMode}
                   nowMs={nowMs}
+                  windowHours={provider.provider === "cursor" ? 720 : 5}
                 />
                 <FlatQuotaRow
                   title={provider.provider === "cursor" ? t.windowRequests : t.windowWeekly7d}
@@ -322,6 +365,7 @@ export function ProviderQuotaCard({
                   providerId={provider.provider}
                   displayMode={displayMode}
                   nowMs={nowMs}
+                  windowHours={provider.provider === "cursor" ? 720 : 168}
                 />
 
                 {provider.breakdowns && provider.breakdowns.length > 0 && (

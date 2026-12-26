@@ -52,7 +52,7 @@ class AgenticWidgetProvider : AppWidgetProvider() {
                         applyDataToAllWidgets(context, fallback)
                     } else {
                         val views = buildBaseViews(context)
-                        views.setTextViewText(R.id.updated_text, "שגיאה")
+                        views.setTextViewText(R.id.updated_text, context.getString(R.string.widget_error))
                         for (id in ids) mgr.updateAppWidget(id, views)
                     }
                 } finally {
@@ -70,7 +70,8 @@ class AgenticWidgetProvider : AppWidgetProvider() {
             val views = buildBaseViews(context, light)
             views.setTextViewText(
                 R.id.updated_text,
-                if (data.staleMinutes <= 1) "עכשיו" else "לפני ${data.staleMinutes}ד׳"
+                if (data.staleMinutes <= 1) context.getString(R.string.widget_now)
+                else context.getString(R.string.widget_mins_ago, data.staleMinutes)
             )
 
             val dialText = if (light) "#0F172A" else "#FFFFFF"
@@ -113,6 +114,24 @@ class AgenticWidgetProvider : AppWidgetProvider() {
                 DialRenderer.renderDial(data.googleWeeklyPeak, googleSecondary, dialText, 200, 20f, light)
             )
             views.setTextViewText(R.id.reset_google_7d, data.googleReset7d)
+
+            if (data.hasCursor) {
+                val cursorPrimary = if (light) "#7C3AED" else "#8B5CF6"
+                val cursorSecondary = if (light) "#8B5CF6" else "#A78BFA"
+                views.setViewVisibility(R.id.row_cursor, android.view.View.VISIBLE)
+                views.setImageViewBitmap(
+                    R.id.dial_cursor_5h,
+                    DialRenderer.renderDial(data.cursorUsed, cursorPrimary, dialText, 200, 20f, light)
+                )
+                views.setTextViewText(R.id.reset_cursor_5h, data.cursorReset)
+                views.setImageViewBitmap(
+                    R.id.dial_cursor_7d,
+                    DialRenderer.renderDial(data.cursorUsed, cursorSecondary, dialText, 200, 20f, light)
+                )
+                views.setTextViewText(R.id.reset_cursor_7d, data.cursorReset)
+            } else {
+                views.setViewVisibility(R.id.row_cursor, android.view.View.GONE)
+            }
 
             for (id in ids) {
                 mgr.updateAppWidget(id, views)

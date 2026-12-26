@@ -60,10 +60,23 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "No telemetry snapshot yet" }, { status: 404 });
   }
 
+  const etag = `W/"${snapshot.updatedAt}"`;
+  if (req.headers.get("if-none-match") === etag) {
+    return new NextResponse(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        "Cache-Control": "no-store, max-age=0",
+      },
+    });
+  }
+
   const claude = snapshot.providers.claude;
   const codex = snapshot.providers.codex;
   const agy = snapshot.providers.antigravity;
   const cursor = snapshot.providers.cursor;
+  const geminiCli = snapshot.providers["gemini-cli"];
+  const opencode = snapshot.providers.opencode;
 
   const agyGemini = agy?.groups?.find((g) => /gemini/i.test(g.name || g.id));
   const agy3p = agy?.groups?.find((g) => /claude|gpt|3p/i.test(g.name || g.id));
@@ -183,10 +196,33 @@ export async function GET(req: NextRequest) {
           },
         }
       : {}),
+    ...(geminiCli
+      ? {
+          geminiCli: {
+            status: geminiCli.status,
+            color: "#06B6D4",
+            fiveHourUsed: geminiCli.fiveHour?.usedPercent ?? null,
+            weeklyUsed: geminiCli.weekly?.usedPercent ?? null,
+            credits: geminiCli.creditsInfo?.label ?? null,
+          },
+        }
+      : {}),
+    ...(opencode
+      ? {
+          opencode: {
+            status: opencode.status,
+            color: "#EC4899",
+            fiveHourUsed: opencode.fiveHour?.usedPercent ?? null,
+            weeklyUsed: opencode.weekly?.usedPercent ?? null,
+            credits: opencode.creditsInfo?.label ?? null,
+          },
+        }
+      : {}),
   };
 
   return NextResponse.json(payload, {
     headers: {
+      ETag: etag,
       "Cache-Control": "no-store, max-age=0",
     },
   });

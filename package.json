@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 3737",
     "collect": "node scripts/collect.mjs",
-    "sync": "node scripts/sync.mjs"
+    "sync": "node scripts/sync.mjs",
+    "statusline": "node scripts/statusline.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.0.0",

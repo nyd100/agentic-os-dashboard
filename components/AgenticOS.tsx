@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -39,12 +40,7 @@ import {
 import { ALL_PROVIDERS } from "@/lib/config";
 import { formatCountdown, formatDuration, formatRelativeAgo, useI18n } from "@/lib/i18n";
 import type { AgentSession, ProviderId, ProviderSnapshot, SessionLane, UsageApiResponse } from "@/lib/types";
-import AnalyticsView from "./AnalyticsView";
-import CommandPalette from "./CommandPalette";
-import KanbanBoard from "./KanbanBoard";
-import ProjectArchitectureView from "./ProjectArchitectureView";
 import { QuotaGrid } from "./QuotaCards";
-import SessionInspector from "./SessionInspector";
 import {
   CopyCommandChip,
   DisplayMode,
@@ -55,7 +51,37 @@ import {
   PROVIDER_THEMES,
   ProviderIcon,
 } from "./shared";
-import SystemView from "./SystemView";
+
+function ViewSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="h-24 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.03]" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="h-64 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.03]" />
+        <div className="h-64 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.03]" />
+      </div>
+    </div>
+  );
+}
+
+const AnalyticsView = dynamic(() => import("./AnalyticsView"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
+const ProjectArchitectureView = dynamic(() => import("./ProjectArchitectureView"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
+const SystemView = dynamic(() => import("./SystemView"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
+const KanbanBoard = dynamic(() => import("./KanbanBoard"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
+const SessionInspector = dynamic(() => import("./SessionInspector"), { ssr: false });
+const CommandPalette = dynamic(() => import("./CommandPalette"), { ssr: false });
 
 type TabId = "overview" | "architecture" | "workflows" | "analytics" | "system";
 
@@ -268,13 +294,23 @@ export default function AgenticOS() {
     userChoice: Promise<{ outcome: string }>;
   } | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const lastEtagRef = useRef<string | null>(null);
 
   const fetchUsage = useCallback(async (live = false) => {
     if (live) setRefreshing(true);
     try {
+      const headers: HeadersInit = {};
+      if (!live && lastEtagRef.current) {
+        headers["If-None-Match"] = lastEtagRef.current;
+      }
       const res = await fetch(`/api/usage${live ? "?live=1" : ""}`, {
         cache: "no-store",
+        headers,
       });
+      if (res.status === 304) {
+        setError(null);
+        return;
+      }
       if (res.status === 401) {
         window.location.href = "/login";
         return;
@@ -283,6 +319,8 @@ export default function AgenticOS() {
         const errBody = await res.json().catch(() => ({}));
         throw new Error(errBody.error || `HTTP ${res.status}`);
       }
+      const etag = res.headers.get("etag");
+      if (etag) lastEtagRef.current = etag;
       const json = (await res.json()) as UsageApiResponse;
       setData(json);
       setError(null);
@@ -559,6 +597,8 @@ export default function AgenticOS() {
     if (category === "codex") return "bg-blue-400";
     if (category === "antigravity") return "bg-emerald-400";
     if (category === "cursor") return "bg-violet-400";
+    if (category === "gemini-cli") return "bg-cyan-400";
+    if (category === "opencode") return "bg-pink-400";
     return "bg-slate-400";
   };
 

@@ -6,6 +6,10 @@ import type { HistoryPoint, UsageSnapshot } from "./types";
 const BLOB_PATH = "agentic-os-snapshot.json";
 const LOCAL_CACHE_PATH = path.join(process.cwd(), ".usage-cache.json");
 const MAX_HISTORY_POINTS = 72; // 18 hours at 15-minute intervals
+const MEM_CACHE_TTL_MS = 15_000; // 15s hot cache to drastically cut Blob reads
+
+let memSnapshot: UsageSnapshot | null = null;
+let memCachedAtMs = 0;
 
 function hasBlobStorage(): boolean {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
@@ -56,7 +60,16 @@ export function mergeHistory(
   };
 }
 
-export async function readSnapshot(): Promise<UsageSnapshot | null> {
+export function invalidateSnapshotCache(): void {
+  memSnapshot = null;
+  memCachedAtMs = 0;
+}
+
+export async function readSnapshot(bypassCache = false): Promise<UsageSnapshot | null> {
+  if (!bypassCache && memSnapshot && Date.now() - memCachedAtMs < MEM_CACHE_TTL_MS) {
+    return memSnapshot;
+  }
+
   if (hasBlobStorage()) {
     try {
       const result = await get(BLOB_PATH, {
@@ -65,7 +78,10 @@ export async function readSnapshot(): Promise<UsageSnapshot | null> {
       });
       if (!result || result.statusCode !== 200 || !result.stream) return null;
       const text = await new Response(result.stream).text();
-      return JSON.parse(text) as UsageSnapshot;
+      const parsed = JSON.parse(text) as UsageSnapshot;
+      memSnapshot = parsed;
+      memCachedAtMs = Date.now();
+      return parsed;
     } catch (err) {
       console.error("[storage] Blob read failed:", err);
       return null;
@@ -74,14 +90,17 @@ export async function readSnapshot(): Promise<UsageSnapshot | null> {
 
   try {
     const raw = await fs.readFile(LOCAL_CACHE_PATH, "utf8");
-    return JSON.parse(raw) as UsageSnapshot;
+    const parsed = JSON.parse(raw) as UsageSnapshot;
+    memSnapshot = parsed;
+    memCachedAtMs = Date.now();
+    return parsed;
   } catch {
     return null;
   }
 }
 
 export async function writeSnapshot(incoming: UsageSnapshot): Promise<UsageSnapshot> {
-  const previous = await readSnapshot();
+  const previous = await readSnapshot(true);
   const merged = mergeHistory(previous, incoming);
   const serialized = JSON.stringify(merged);
 
@@ -92,9 +111,13 @@ export async function writeSnapshot(incoming: UsageSnapshot): Promise<UsageSnaps
       allowOverwrite: true,
       contentType: "application/json",
     });
+    memSnapshot = merged;
+    memCachedAtMs = Date.now();
     return merged;
   }
 
   await fs.writeFile(LOCAL_CACHE_PATH, JSON.stringify(merged, null, 2), "utf8");
+  memSnapshot = merged;
+  memCachedAtMs = Date.now();
   return merged;
 }

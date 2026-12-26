@@ -9,11 +9,13 @@ import {
   Cpu,
   DollarSign,
   Download,
+  GitBranch,
   Layers,
   ShieldAlert,
   Sparkles,
   TrendingUp,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { ALL_PROVIDERS } from "@/lib/config";
 import { useI18n } from "@/lib/i18n";
@@ -79,6 +81,8 @@ export default function AnalyticsView({
       codex: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
       antigravity: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
       cursor: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
+      "gemini-cli": { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
+      opencode: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
     };
     let cost = 0;
     let totalTok = 0;
@@ -140,6 +144,8 @@ export default function AnalyticsView({
       codex: number;
       antigravity: number;
       cursor: number;
+      "gemini-cli": number;
+      opencode: number;
       totalCost: number;
       totalSessions: number;
     }> = [];
@@ -155,6 +161,8 @@ export default function AnalyticsView({
         codex: 0,
         antigravity: 0,
         cursor: 0,
+        "gemini-cli": 0,
+        opencode: 0,
         totalCost: 0,
         totalSessions: 0,
       });
@@ -223,6 +231,8 @@ export default function AnalyticsView({
   const heatmap = analytics.hourlyHeatmap || [];
   const maxHeat = Math.max(1, ...heatmap.flat());
   const hotspots = analytics.errorHotspots || [];
+  const wasteFindings = analytics.wasteCheckup || [];
+  const branchCosts = analytics.byBranch || [];
 
   return (
     <div className="space-y-5 sm:space-y-6 text-start" dir={dir}>
@@ -389,6 +399,8 @@ export default function AnalyticsView({
             const codexShare = d.totalSessions > 0 ? (d.codex / d.totalSessions) * 100 : 0;
             const agyShare = d.totalSessions > 0 ? (d.antigravity / d.totalSessions) * 100 : 0;
             const cursorShare = d.totalSessions > 0 ? (d.cursor / d.totalSessions) * 100 : 0;
+            const geminiCliShare = d.totalSessions > 0 ? (d["gemini-cli"] / d.totalSessions) * 100 : 0;
+            const opencodeShare = d.totalSessions > 0 ? (d.opencode / d.totalSessions) * 100 : 0;
             return (
               <div key={d.key} className="flex flex-col items-center gap-1.5 h-full justify-end">
                 <span className="font-mono text-[10px] text-slate-400">
@@ -404,6 +416,8 @@ export default function AnalyticsView({
                     {codexShare > 0 && <div className="w-full bg-blue-500" style={{ height: `${codexShare}%` }} />}
                     {agyShare > 0 && <div className="w-full bg-emerald-500" style={{ height: `${agyShare}%` }} />}
                     {cursorShare > 0 && <div className="w-full bg-violet-500" style={{ height: `${cursorShare}%` }} />}
+                    {geminiCliShare > 0 && <div className="w-full bg-cyan-500" style={{ height: `${geminiCliShare}%` }} />}
+                    {opencodeShare > 0 && <div className="w-full bg-pink-500" style={{ height: `${opencodeShare}%` }} />}
                   </div>
                 </div>
                 <span className="text-[10px] font-medium text-slate-300">{d.label}</span>
@@ -667,6 +681,114 @@ export default function AnalyticsView({
               );
             })}
           </div>
+        </div>
+      </div>
+
+      {/* Token Waste Checkup & Cost by Git Branch */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        {/* Token Waste Checkup (Tokai + codeburn inspired) */}
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <Zap className="h-4 w-4 text-amber-400" />
+              {t.wasteTitle}
+            </h3>
+            <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+              {t.wasteFoundCount(wasteFindings.length)}
+            </span>
+          </div>
+
+          {wasteFindings.length === 0 ? (
+            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-5 text-center text-xs text-emerald-200">
+              {t.wasteClean}
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-64 overflow-y-auto">
+              {wasteFindings.map((w) => {
+                const badgeCls =
+                  w.severity === "high"
+                    ? "border-rose-500/35 bg-rose-500/15 text-rose-300"
+                    : w.severity === "medium"
+                      ? "border-amber-500/35 bg-amber-500/15 text-amber-300"
+                      : "border-sky-500/35 bg-sky-500/15 text-sky-300";
+                const badgeLabel =
+                  w.severity === "high"
+                    ? t.wasteHigh
+                    : w.severity === "medium"
+                      ? t.wasteMedium
+                      : t.wasteTip;
+                return (
+                  <div
+                    key={w.id}
+                    className="rounded-xl border border-white/[0.07] bg-black/35 p-3 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${badgeCls}`}>
+                          {badgeLabel}
+                        </span>
+                        <span className="font-semibold text-zinc-100 truncate">{w.title}</span>
+                      </div>
+                      {w.metric && (
+                        <span className="shrink-0 font-mono text-[10px] text-amber-300 tabular-nums" dir="ltr">
+                          {w.metric}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-400 leading-relaxed">{w.detail}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Cost Attribution by Git Branch */}
+        <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <GitBranch className="h-4 w-4 text-sky-400" />
+              {t.byBranchTitle}
+            </h3>
+            <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+              {branchCosts.length}
+            </span>
+          </div>
+
+          {branchCosts.length === 0 ? (
+            <p className="text-xs text-slate-400 py-8 text-center">{t.noBranchData}</p>
+          ) : (
+            <div className="overflow-x-auto tabular-nums max-h-64 overflow-y-auto">
+              <table className="w-full text-start text-xs">
+                <thead>
+                  <tr className="border-b border-white/[0.08] text-slate-400">
+                    <th className="pb-2 font-medium">{t.colBranch}</th>
+                    <th className="pb-2 font-medium">{t.colProject}</th>
+                    <th className="pb-2 font-medium">{t.colSessions}</th>
+                    <th className="pb-2 font-medium">{t.colTokens}</th>
+                    <th className="pb-2 font-medium">{t.colCost}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05]">
+                  {branchCosts.map((b) => (
+                    <tr key={`${b.project}:${b.branch}`} className="hover:bg-white/[0.02]">
+                      <td className="py-2 font-mono text-sky-300 max-w-[140px] truncate" dir="ltr">
+                        {b.branch}
+                      </td>
+                      <td className="py-2 text-slate-300 max-w-[110px] truncate" dir="ltr">
+                        {b.project}
+                      </td>
+                      <td className="py-2 font-mono text-slate-300">{b.sessions}</td>
+                      <td className="py-2 font-mono text-slate-300">{formatTokensCompact(b.tokens)}</td>
+                      <td className="py-2 font-mono font-semibold text-emerald-300">
+                        {formatUsd(b.estimatedCostUsd)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 

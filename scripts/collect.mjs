@@ -163,6 +163,39 @@ function classifyLane(lastActivityMs, hadRecentError, isProcessAlive) {
   return "completed";
 }
 
+// Incremental JSONL session parse cache (skips re-reading unchanged session files)
+const SESSION_CACHE_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  ".session-parse-cache.json"
+);
+
+function readSessionCache() {
+  try {
+    if (!fs.existsSync(SESSION_CACHE_PATH)) return {};
+    const parsed = JSON.parse(fs.readFileSync(SESSION_CACHE_PATH, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSessionCache(cache) {
+  try {
+    const entries = Object.entries(cache || {})
+      .sort((a, b) => (b[1]?.mtimeMs || 0) - (a[1]?.mtimeMs || 0))
+      .slice(0, 500);
+    fs.writeFileSync(SESSION_CACHE_PATH, JSON.stringify(Object.fromEntries(entries)), "utf8");
+  } catch {}
+}
+
+function trimTimelineForPayload(timeline, lane, lastActivityMs) {
+  if (!Array.isArray(timeline)) return [];
+  const ageHours = (Date.now() - lastActivityMs) / 3_600_000;
+  if (lane === "completed" && ageHours > 24) return timeline.slice(-3);
+  return timeline.slice(-10);
+}
+
 // ---------------------------------------------------------------------------
 // 1. QUOTA COLLECTORS
 // ---------------------------------------------------------------------------
@@ -1239,7 +1272,7 @@ function extractTextFromContent(content) {
   return "";
 }
 
-function scanClaudeSessions(isClaudeRunning) {
+function scanClaudeSessions(isClaudeRunning, sessionCache = null) {
   const projectsDir = path.join(
     process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"),
     "projects"
@@ -1269,6 +1302,7 @@ function scanClaudeSessions(isClaudeRunning) {
                 projectFolder: pf.name,
                 sessionId: e.name.replace(/\.jsonl$/, ""),
                 mtimeMs: st.mtimeMs,
+                size: st.size,
                 birthtimeMs: st.birthtimeMs,
               });
             }
@@ -1285,6 +1319,17 @@ function scanClaudeSessions(isClaudeRunning) {
   const sessions = [];
 
   for (const c of recent) {
+    const cacheKey = `claude:${c.file}`;
+    const cached = sessionCache?.[cacheKey];
+    if (cached && cached.mtimeMs === c.mtimeMs && cached.size === c.size && cached.session) {
+      const lane = classifyLane(c.mtimeMs, Boolean(cached.hadRecentError), isClaudeRunning);
+      sessions.push({
+        ...cached.session,
+        lane,
+        timeline: trimTimelineForPayload(cached.session.timeline, lane, c.mtimeMs),
+      });
+      continue;
+    }
     try {
       const lines = readTailLines(c.file);
       let title = "";
@@ -1476,7 +1521,8 @@ function scanClaudeSessions(isClaudeRunning) {
         .map(([name, count]) => ({ name, count }));
 
       const projectName = extractProjectName(cwd || c.projectFolder);
-      sessions.push({
+      const lane = classifyLane(c.mtimeMs, hadRecentError, isClaudeRunning);
+      const sessionObj = {
         id: `claude:${c.sessionId}`,
         provider: "claude",
         title: title || firstUserPrompt || `Claude Session ${c.sessionId.slice(0, 8)}`,
@@ -1484,7 +1530,7 @@ function scanClaudeSessions(isClaudeRunning) {
         _cwd: cwd || null,
         gitBranch,
         model,
-        lane: classifyLane(c.mtimeMs, hadRecentError, isClaudeRunning),
+        lane,
         startedAt: startedAt || new Date(c.birthtimeMs).toISOString(),
         lastActivityAt: new Date(c.mtimeMs).toISOString(),
         durationSec: Math.max(0, Math.round((endMs - startMs) / 1000)),
@@ -1495,8 +1541,17 @@ function scanClaudeSessions(isClaudeRunning) {
         tokens,
         estimatedCostUsd: estimateCostUsd(model, tokens),
         subagents,
-        timeline: timeline.slice(-14),
-      });
+        timeline: trimTimelineForPayload(timeline, lane, c.mtimeMs),
+      };
+      if (sessionCache) {
+        sessionCache[cacheKey] = {
+          mtimeMs: c.mtimeMs,
+          size: c.size,
+          hadRecentError,
+          session: sessionObj,
+        };
+      }
+      sessions.push(sessionObj);
     } catch {
       // skip unreadable session
     }
@@ -1526,7 +1581,7 @@ function collectFilesRecursive(dir, filterExt, out = [], depth = 0, maxDepth = 4
   return out;
 }
 
-function scanCodexSessions(isCodexRunning) {
+function scanCodexSessions(isCodexRunning, sessionCache = null) {
   const candidateDirs = [
     process.env.CODEX_HOME ? path.join(process.env.CODEX_HOME, "sessions") : null,
     path.join(os.homedir(), ".codex", "sessions"),
@@ -1546,6 +1601,23 @@ function scanCodexSessions(isCodexRunning) {
   const sessions = [];
 
   for (const item of recent) {
+    let fSize = 0;
+    try {
+      fSize = fs.statSync(item.file).size;
+    } catch {
+      continue;
+    }
+    const cacheKey = `codex:${item.file}`;
+    const cached = sessionCache?.[cacheKey];
+    if (cached && cached.mtimeMs === item.mtimeMs && cached.size === fSize && cached.session) {
+      const lane = classifyLane(item.mtimeMs, (cached.session.errorCount || 0) > 0, isCodexRunning);
+      sessions.push({
+        ...cached.session,
+        lane,
+        timeline: trimTimelineForPayload(cached.session.timeline, lane, item.mtimeMs),
+      });
+      continue;
+    }
     try {
       const lines = readTailLines(item.file);
       let id = path.basename(item.file, ".jsonl");
@@ -1648,7 +1720,8 @@ function scanCodexSessions(isCodexRunning) {
         .slice(0, 6)
         .map(([name, count]) => ({ name, count }));
 
-      sessions.push({
+      const lane = classifyLane(item.mtimeMs, errorCount > 0, isCodexRunning);
+      const sessionObj = {
         id: `codex:${id}`,
         provider: "codex",
         title: firstUserPrompt || `Codex Session ${id.slice(0, 8)}`,
@@ -1656,7 +1729,7 @@ function scanCodexSessions(isCodexRunning) {
         _cwd: cwd || null,
         gitBranch,
         model: model || "codex",
-        lane: classifyLane(item.mtimeMs, errorCount > 0, isCodexRunning),
+        lane,
         startedAt: startedAt || new Date(item.birthtimeMs).toISOString(),
         lastActivityAt: new Date(item.mtimeMs).toISOString(),
         durationSec: Math.max(0, Math.round((endMs - startMs) / 1000)),
@@ -1667,8 +1740,12 @@ function scanCodexSessions(isCodexRunning) {
         tokens,
         estimatedCostUsd: estimateCostUsd(model || "codex", tokens),
         subagents: [],
-        timeline: timeline.slice(-14),
-      });
+        timeline: trimTimelineForPayload(timeline, lane, item.mtimeMs),
+      };
+      if (sessionCache) {
+        sessionCache[cacheKey] = { mtimeMs: item.mtimeMs, size: fSize, session: sessionObj };
+      }
+      sessions.push(sessionObj);
     } catch {
       // skip
     }
@@ -1836,10 +1913,141 @@ function scanAntigravitySessions(isAgyRunning) {
   return sessions;
 }
 
+function buildWasteCheckup(sessions, rawSessions, system) {
+  const findings = [];
+  const checkedDirs = new Set();
+
+  // 1. Instruction file bloat (CLAUDE.md / AGENTS.md > 20KB inflates every prompt)
+  for (const s of rawSessions || []) {
+    if (!s._cwd) continue;
+    const key = s._cwd.toLowerCase();
+    if (checkedDirs.has(key)) continue;
+    checkedDirs.add(key);
+    for (const name of ["CLAUDE.md", "AGENTS.md"]) {
+      const fp = path.join(s._cwd, name);
+      try {
+        if (!fs.existsSync(fp)) continue;
+        const sizeKb = Math.round((fs.statSync(fp).size / 1024) * 10) / 10;
+        if (sizeKb >= 20) {
+          findings.push({
+            id: `bloat:${s.project}:${name}`,
+            severity: sizeKb >= 40 ? "high" : "medium",
+            kind: "instruction_bloat",
+            title: `${name} in ${s.project} is large`,
+            detail: `Trimming or splitting verbose instructions reduces per-turn input token overhead.`,
+            target: `${s.project}/${name}`,
+            metric: `${sizeKb} KB (~${Math.round(sizeKb * 250)} tok)`,
+          });
+        }
+      } catch {}
+    }
+  }
+
+  // 2. MCP tool schema overhead (> 8 configured servers)
+  const mcpCount = Array.isArray(system?.mcpServers) ? system.mcpServers.length : 0;
+  if (mcpCount > 8) {
+    findings.push({
+      id: "mcp-overhead",
+      severity: mcpCount > 14 ? "high" : "medium",
+      kind: "mcp_overhead",
+      title: `${mcpCount} MCP servers configured`,
+      detail: "Each active MCP server injects tool schemas into agent context. Disable unused servers to save tokens.",
+      metric: `${mcpCount} servers`,
+    });
+  }
+
+  // 3. Low cache hit sessions (> 500K tokens and < 45% cache read ratio)
+  for (const s of sessions) {
+    const denom = (s.tokens?.input || 0) + (s.tokens?.cacheRead || 0) + (s.tokens?.cacheWrite || 0);
+    if (denom >= 500_000) {
+      const hitPct = Math.round(((s.tokens.cacheRead || 0) / denom) * 100);
+      if (hitPct < 45) {
+        findings.push({
+          id: `lowcache:${s.id}`,
+          severity: "medium",
+          kind: "low_cache",
+          title: `Low cache efficiency in ${s.project}`,
+          detail: `Only ${hitPct}% cache hit across ${Math.round(denom / 1000)}K tokens. Keep sessions focused to maximize prompt caching.`,
+          target: s.title,
+          metric: `${hitPct}% cache`,
+        });
+      }
+    }
+  }
+
+  // 4. Short Opus sessions that could use Sonnet/Haiku
+  const shortOpus = sessions.filter(
+    (s) =>
+      typeof s.model === "string" &&
+      /opus/i.test(s.model) &&
+      (s.turnsCount || 0) <= 4 &&
+      (s.tokens?.output || 0) < 15_000 &&
+      (s.estimatedCostUsd || 0) >= 0.5
+  );
+  if (shortOpus.length > 0) {
+    const sumCost = Math.round(shortOpus.reduce((acc, s) => acc + (s.estimatedCostUsd || 0), 0) * 100) / 100;
+    findings.push({
+      id: "opus-overkill",
+      severity: "tip",
+      kind: "opus_overkill",
+      title: `${shortOpus.length} short Opus session(s)`,
+      detail: "Short tasks with low output can often run on Sonnet/Haiku to preserve 5h & weekly quota.",
+      metric: `$${sumCost.toFixed(2)} est.`,
+    });
+  }
+
+  // 5. High error-loop session (>= 3 errors)
+  const topErr = [...sessions]
+    .filter((s) => (s.errorCount || 0) >= 3)
+    .sort((a, b) => b.errorCount - a.errorCount)[0];
+  if (topErr) {
+    findings.push({
+      id: `errloop:${topErr.id}`,
+      severity: "high",
+      kind: "error_loop",
+      title: `Repeated errors in ${topErr.project}`,
+      detail: `Session hit ${topErr.errorCount} errors across ${topErr.toolCallsCount} tool calls — inspect and break retry loops early.`,
+      target: topErr.title,
+      metric: `${topErr.errorCount} errors`,
+    });
+  }
+
+  return findings.slice(0, 8);
+}
+
+function buildByBranch(sessions) {
+  const map = new Map();
+  for (const s of sessions) {
+    const branch = (s.gitBranch || "").trim();
+    if (!branch) continue;
+    const key = `${s.project}:${branch}`;
+    const cur = map.get(key) || {
+      branch,
+      project: s.project,
+      providers: [],
+      sessions: 0,
+      tokens: 0,
+      estimatedCostUsd: 0,
+      lastActivityAt: s.lastActivityAt,
+    };
+    if (!cur.providers.includes(s.provider)) cur.providers.push(s.provider);
+    cur.sessions += 1;
+    cur.tokens += s.tokens?.total || 0;
+    cur.estimatedCostUsd = Math.round((cur.estimatedCostUsd + (s.estimatedCostUsd || 0)) * 100) / 100;
+    if (new Date(s.lastActivityAt).getTime() > new Date(cur.lastActivityAt).getTime()) {
+      cur.lastActivityAt = s.lastActivityAt;
+    }
+    map.set(key, cur);
+  }
+  return [...map.values()]
+    .sort((a, b) => b.estimatedCostUsd - a.estimatedCostUsd || b.tokens - a.tokens)
+    .slice(0, 12);
+}
+
 // ---------------------------------------------------------------------------
 // 4. ANALYTICS AGGREGATOR
 // ---------------------------------------------------------------------------
-function buildAnalytics(sessions) {
+function buildAnalytics(sessions, rawSessions = [], system = null) {
   const totalTokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, total: 0 };
   const byProvider = {
     claude: { sessions: 0, active: 0, subagents: 0, toolCalls: 0, tokens: 0, estimatedCostUsd: 0 },
@@ -1853,6 +2061,8 @@ function buildAnalytics(sessions) {
       estimatedCostUsd: 0,
     },
     cursor: { sessions: 0, active: 0, subagents: 0, toolCalls: 0, tokens: 0, estimatedCostUsd: 0 },
+    "gemini-cli": { sessions: 0, active: 0, subagents: 0, toolCalls: 0, tokens: 0, estimatedCostUsd: 0 },
+    opencode: { sessions: 0, active: 0, subagents: 0, toolCalls: 0, tokens: 0, estimatedCostUsd: 0 },
   };
   const modelMap = new Map();
   const toolMap = new Map();
@@ -1868,7 +2078,7 @@ function buildAnalytics(sessions) {
   let todaySessions = 0;
 
   for (const s of sessions) {
-    const bp = byProvider[s.provider];
+    const bp = byProvider[s.provider] || (byProvider[s.provider] = { sessions: 0, active: 0, subagents: 0, toolCalls: 0, tokens: 0, estimatedCostUsd: 0 });
     bp.sessions++;
     if (s.lane === "active" || s.lane === "waiting") {
       bp.active++;
@@ -2005,6 +2215,8 @@ function buildAnalytics(sessions) {
     dailyActivity,
     hourlyHeatmap,
     errorHotspots,
+    wasteCheckup: buildWasteCheckup(sessions, rawSessions, system),
+    byBranch: buildByBranch(sessions),
   };
 }
 
@@ -2197,7 +2409,8 @@ function buildProjectsArchitecture(sessionsWithCwd) {
 // ---------------------------------------------------------------------------
 // CURSOR IDE COLLECTOR (Quota + Local Sessions)
 // ---------------------------------------------------------------------------
-const ALL_PROVIDER_IDS = ["claude", "codex", "antigravity", "cursor"];
+const ALL_PROVIDER_IDS = ["claude", "codex", "antigravity", "cursor", "gemini-cli", "opencode"];
+const DEFAULT_PROVIDER_IDS = ["claude", "codex", "antigravity", "cursor"];
 
 function getConfiguredProviders() {
   const envRaw = process.env.ENABLED_PROVIDERS || "";
@@ -2224,7 +2437,7 @@ function getConfiguredProviders() {
       }
     }
   } catch {}
-  return [...ALL_PROVIDER_IDS];
+  return [...DEFAULT_PROVIDER_IDS];
 }
 
 function getCursorStateDbPath() {
@@ -2490,17 +2703,130 @@ async function scanCursorSessions(isCursorRunning) {
 }
 
 // ---------------------------------------------------------------------------
+// OPTIONAL PROVIDERS: Gemini CLI & OpenCode (session-based local telemetry)
+// ---------------------------------------------------------------------------
+export async function collectGeminiCliQuota() {
+  const now = new Date().toISOString();
+  const dir = path.join(os.homedir(), ".gemini", "tmp");
+  const exists = fs.existsSync(dir);
+  return {
+    provider: "gemini-cli",
+    name: "Gemini CLI",
+    status: exists ? "ok" : "signed_out",
+    plan: "CLI",
+    error: null,
+    hint: exists ? null : "Install/sign in to Gemini CLI (`gemini`) to monitor local sessions.",
+    fiveHour: null,
+    weekly: null,
+    breakdowns: [],
+    creditsInfo: { available: null, unit: "sessions", enabled: false, label: exists ? "Local sessions" : "Not detected" },
+    fetchedAt: now,
+  };
+}
+
+function scanGeminiCliSessions() {
+  const dir = path.join(os.homedir(), ".gemini", "tmp");
+  if (!fs.existsSync(dir)) return [];
+  const files = [];
+  collectFilesRecursive(dir, ".json", files, 0, 3);
+  return files
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .slice(0, 10)
+    .map((f, idx) => ({
+      id: `gemini-cli:${path.basename(f.file, ".json")}:${idx}`,
+      provider: "gemini-cli",
+      title: `Gemini CLI · ${path.basename(path.dirname(f.file))}`,
+      project: path.basename(path.dirname(f.file)) || "workspace",
+      _cwd: null,
+      gitBranch: null,
+      model: "gemini-cli",
+      lane: classifyLane(f.mtimeMs, false, false),
+      startedAt: new Date(f.birthtimeMs).toISOString(),
+      lastActivityAt: new Date(f.mtimeMs).toISOString(),
+      durationSec: 0,
+      turnsCount: 1,
+      toolCallsCount: 0,
+      errorCount: 0,
+      topTools: [],
+      tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, total: 0 },
+      estimatedCostUsd: 0,
+      subagents: [],
+      timeline: [],
+    }));
+}
+
+export async function collectOpenCodeQuota() {
+  const now = new Date().toISOString();
+  const dirs = [
+    path.join(os.homedir(), ".local", "share", "opencode"),
+    path.join(os.homedir(), ".opencode"),
+  ];
+  const found = dirs.find((d) => fs.existsSync(d));
+  return {
+    provider: "opencode",
+    name: "OpenCode",
+    status: found ? "ok" : "signed_out",
+    plan: "CLI",
+    error: null,
+    hint: found ? null : "Install OpenCode to monitor local agent sessions.",
+    fiveHour: null,
+    weekly: null,
+    breakdowns: [],
+    creditsInfo: { available: null, unit: "sessions", enabled: false, label: found ? "Local sessions" : "Not detected" },
+    fetchedAt: now,
+  };
+}
+
+function scanOpenCodeSessions() {
+  const dirs = [
+    path.join(os.homedir(), ".local", "share", "opencode"),
+    path.join(os.homedir(), ".opencode"),
+  ];
+  const found = dirs.find((d) => fs.existsSync(d));
+  if (!found) return [];
+  const files = [];
+  collectFilesRecursive(found, ".json", files, 0, 3);
+  return files
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .slice(0, 10)
+    .map((f, idx) => ({
+      id: `opencode:${path.basename(f.file, ".json")}:${idx}`,
+      provider: "opencode",
+      title: `OpenCode · ${path.basename(f.file, ".json").slice(0, 24)}`,
+      project: path.basename(path.dirname(f.file)) || "workspace",
+      _cwd: null,
+      gitBranch: null,
+      model: "opencode",
+      lane: classifyLane(f.mtimeMs, false, false),
+      startedAt: new Date(f.birthtimeMs).toISOString(),
+      lastActivityAt: new Date(f.mtimeMs).toISOString(),
+      durationSec: 0,
+      turnsCount: 1,
+      toolCallsCount: 0,
+      errorCount: 0,
+      topTools: [],
+      tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, total: 0 },
+      estimatedCostUsd: 0,
+      subagents: [],
+      timeline: [],
+    }));
+}
+
+// ---------------------------------------------------------------------------
 // MAIN COLLECTOR
 // ---------------------------------------------------------------------------
 export async function collectAll(source = "local") {
   const enabledProviders = getConfiguredProviders();
   const has = (id) => enabledProviders.includes(id);
+  const sessionCache = readSessionCache();
 
-  const [claude, codex, antigravity, cursor, system] = await Promise.all([
+  const [claude, codex, antigravity, cursor, geminiCli, opencode, system] = await Promise.all([
     has("claude") ? collectClaudeQuota() : Promise.resolve(null),
     has("codex") ? collectCodexQuota() : Promise.resolve(null),
     has("antigravity") ? collectAntigravityQuota() : Promise.resolve(null),
     has("cursor") ? collectCursorQuota() : Promise.resolve(null),
+    has("gemini-cli") ? collectGeminiCliQuota() : Promise.resolve(null),
+    has("opencode") ? collectOpenCodeQuota() : Promise.resolve(null),
     collectSystemTelemetry(),
   ]);
 
@@ -2512,26 +2838,32 @@ export async function collectAll(source = "local") {
   const cursorSessions = has("cursor") ? await scanCursorSessions(isCursorRunning) : [];
 
   const rawSessions = [
-    ...(has("claude") ? scanClaudeSessions(isClaudeRunning) : []),
-    ...(has("codex") ? scanCodexSessions(isCodexRunning) : []),
+    ...(has("claude") ? scanClaudeSessions(isClaudeRunning, sessionCache) : []),
+    ...(has("codex") ? scanCodexSessions(isCodexRunning, sessionCache) : []),
     ...(has("antigravity") ? scanAntigravitySessions(isAgyRunning) : []),
     ...cursorSessions,
+    ...(has("gemini-cli") ? scanGeminiCliSessions() : []),
+    ...(has("opencode") ? scanOpenCodeSessions() : []),
   ]
     .sort((a, b) => new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime())
     .slice(0, 50);
+
+  writeSessionCache(sessionCache);
 
   const { projects, globalAgents } = buildProjectsArchitecture(rawSessions);
 
   // Strip internal local _cwd path before returning/uploading (never leak filesystem paths to cloud)
   const sessions = rawSessions.map(({ _cwd, ...rest }) => rest);
 
-  const analytics = buildAnalytics(sessions);
+  const analytics = buildAnalytics(sessions, rawSessions, system);
 
   const providers = {};
   if (claude) providers.claude = claude;
   if (codex) providers.codex = codex;
   if (antigravity) providers.antigravity = antigravity;
   if (cursor) providers.cursor = cursor;
+  if (geminiCli) providers["gemini-cli"] = geminiCli;
+  if (opencode) providers.opencode = opencode;
 
   return {
     version: 2,

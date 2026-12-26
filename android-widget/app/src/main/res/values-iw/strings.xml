@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Agentic OS</string>
+    <string name="widget_name">Agentic OS · שעונים</string>
+    <string name="widget_desc">שעוני 5 שעות ושבועי עם מצב כהה/בהיר</string>
+    <string name="widget_bars_name">Agentic OS · פסי התקדמות</string>
+    <string name="widget_bars_desc">פסי התקדמות אופקיים וזמני איפוס במצב כהה/בהיר</string>
+    <string name="widget_now">עכשיו</string>
+    <string name="widget_mins_ago">לפני %1$dד׳</string>
+    <string name="widget_error">שגיאה</string>
+    <string name="widget_reset_prefix">איפוס: %1$s</string>
+    <string name="widget_free_now">פנוי עכשיו</string>
+    <string name="widget_5h">5 שעות</string>
+    <string name="widget_weekly">שבועי</string>
+    <string name="widget_monthly">חודשי</string>
+    <string name="widget_requests">בקשות</string>
+</resources>

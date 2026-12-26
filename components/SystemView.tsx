@@ -40,6 +40,16 @@ const CATEGORY_STYLES: Record<
     bar: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-violet-500 to-purple-400",
     text: "text-violet-300",
   },
+  "gemini-cli": {
+    badge: "bg-cyan-500/15 text-cyan-300 border-cyan-500/35",
+    bar: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-cyan-500 to-sky-400",
+    text: "text-cyan-300",
+  },
+  opencode: {
+    badge: "bg-pink-500/15 text-pink-300 border-pink-500/35",
+    bar: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-pink-500 to-rose-400",
+    text: "text-pink-300",
+  },
   ollama: {
     badge: "bg-violet-500/15 text-violet-300 border-violet-500/35",
     bar: "bg-violet-400",

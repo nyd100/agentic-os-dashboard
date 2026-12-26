@@ -4,7 +4,11 @@ docs/
 agentic-os.config.json
 .usage-cache.json
 .claude-quota-cache.json
+.session-parse-cache.json
+.alert-state.json
 sync.log
+scripts/alerts.mjs
+scripts/statusline.mjs
 .env
 .env.*
 .env*.local

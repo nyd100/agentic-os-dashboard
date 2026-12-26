@@ -53,7 +53,7 @@ class AgenticBarsWidgetProvider : AppWidgetProvider() {
                         applyDataToAllWidgets(context, fallback)
                     } else {
                         val views = buildBaseViews(context)
-                        views.setTextViewText(R.id.bars_updated, "שגיאה")
+                        views.setTextViewText(R.id.bars_updated, context.getString(R.string.widget_error))
                         for (id in ids) mgr.updateAppWidget(id, views)
                     }
                 } finally {
@@ -71,12 +71,17 @@ class AgenticBarsWidgetProvider : AppWidgetProvider() {
             val views = buildBaseViews(context, dark)
             views.setTextViewText(
                 R.id.bars_updated,
-                if (data.staleMinutes <= 1) "עכשיו" else "לפני ${data.staleMinutes}ד׳"
+                if (data.staleMinutes <= 1) context.getString(R.string.widget_now)
+                else context.getString(R.string.widget_mins_ago, data.staleMinutes)
             )
 
             fun resetLabel(raw: String): String {
                 val s = raw.trim()
-                return if (s.isEmpty() || s == "פנוי" || s == "—") "פנוי עכשיו" else "איפוס: $s"
+                return if (s.isEmpty() || s == "פנוי" || s == "Free" || s == "—") {
+                    context.getString(R.string.widget_free_now)
+                } else {
+                    context.getString(R.string.widget_reset_prefix, s)
+                }
             }
 
             // Claude Code
@@ -105,6 +110,18 @@ class AgenticBarsWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.bars_google_7d_pct, "${data.googleWeeklyPeak}%")
             views.setProgressBar(R.id.bars_google_7d_prog, 100, data.googleWeeklyPeak.coerceIn(0, 100), false)
             views.setTextViewText(R.id.bars_google_7d_reset, resetLabel(data.googleReset7d))
+
+            if (data.hasCursor) {
+                views.setViewVisibility(R.id.bars_row_cursor, android.view.View.VISIBLE)
+                views.setTextViewText(R.id.bars_cursor_5h_pct, "${data.cursorUsed}%")
+                views.setProgressBar(R.id.bars_cursor_5h_prog, 100, data.cursorUsed.coerceIn(0, 100), false)
+                views.setTextViewText(R.id.bars_cursor_5h_reset, resetLabel(data.cursorReset))
+                views.setTextViewText(R.id.bars_cursor_7d_pct, "${data.cursorUsed}%")
+                views.setProgressBar(R.id.bars_cursor_7d_prog, 100, data.cursorUsed.coerceIn(0, 100), false)
+                views.setTextViewText(R.id.bars_cursor_7d_reset, resetLabel(data.cursorReset))
+            } else {
+                views.setViewVisibility(R.id.bars_row_cursor, android.view.View.GONE)
+            }
 
             for (id in ids) {
                 mgr.updateAppWidget(id, views)

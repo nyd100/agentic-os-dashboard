@@ -84,6 +84,32 @@ export const PROVIDER_THEMES: Record<ProviderId, ProviderTheme> = {
     subtitle: "Cursor IDE · Usage & Composer",
     shortName: "Cursor",
   },
+  "gemini-cli": {
+    accentHex: "#06B6D4",
+    barClass: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-cyan-500 to-sky-400",
+    metricText: "text-cyan-400",
+    badgeBg: "bg-cyan-500/15 border-cyan-500/35",
+    badgeText: "text-cyan-300",
+    dotBg: "bg-cyan-400",
+    borderHover: "hover:border-cyan-500/45",
+    borderTint: "border-cyan-500/20",
+    glow: "from-cyan-500/16 via-transparent to-transparent",
+    subtitle: "Google · Gemini CLI Sessions",
+    shortName: "Gemini CLI",
+  },
+  opencode: {
+    accentHex: "#EC4899",
+    barClass: "ltr:bg-gradient-to-r rtl:bg-gradient-to-l from-pink-500 to-rose-400",
+    metricText: "text-pink-400",
+    badgeBg: "bg-pink-500/15 border-pink-500/35",
+    badgeText: "text-pink-300",
+    dotBg: "bg-pink-400",
+    borderHover: "hover:border-pink-500/45",
+    borderTint: "border-pink-500/20",
+    glow: "from-pink-500/16 via-transparent to-transparent",
+    subtitle: "OpenCode · Local Sessions",
+    shortName: "OpenCode",
+  },
 };
 
 export function formatPercent(val: number): string {
@@ -198,6 +224,21 @@ export function ProviderIcon({ id, className = "h-4 w-4" }: { id: ProviderId; cl
   if (id === "claude") return <ClaudeLogo className={`${className} text-orange-400`} />;
   if (id === "codex") return <OpenAILogo className={`${className} text-blue-400`} />;
   if (id === "cursor") return <CursorLogo className={`${className} text-violet-400`} />;
+  if (id === "gemini-cli") {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={`${className} text-cyan-400`}>
+        <path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z" />
+      </svg>
+    );
+  }
+  if (id === "opencode") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`${className} text-pink-400`}>
+        <polyline points="8 6 2 12 8 18" />
+        <polyline points="16 6 22 12 16 18" />
+      </svg>
+    );
+  }
   return <AntigravityLogo className={`${className} text-emerald-400`} />;
 }
 

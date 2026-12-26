@@ -42,7 +42,9 @@ A self-hosted, **zero-RCE** control plane for monitoring usage quotas, active ag
 | **System & MCP Monitor** | Live agent processes, OS memory/uptime stats, scheduled sync tasks, configured MCP servers, and enabled plugins. |
 | **Smart Capacity Advisor & Fleet Health** | Recommends the connected provider with the highest remaining 5-hour capacity and computes a live Fleet Health Score (0–100). |
 | **Bilingual EN / HE + Dark & Light Themes** | Instant header switcher between **English (LTR)** and **Hebrew (RTL)** with full directional layout mirroring (sidebar, progress bars, topology graph, drawers, date formatting), persisted in `localStorage` and configurable via `NEXT_PUBLIC_DEFAULT_LOCALE`. Includes Dark/Light mode toggle, mobile bottom navigation bar, and installable PWA / Android TWA support. |
-| **Android Companion App & Dual Widgets** | Standalone Android APK featuring two resizable home-screen widget styles — **Circular Gauges** and **Progress Bars** — each in Dark and Light variants, displaying usage percentages and reset countdowns. |
+| **Android Companion App & Dual Widgets** | Standalone Android APK featuring two resizable home-screen widget styles — **Circular Gauges** and **Progress Bars** — each in Dark and Light variants, with **ETag/304** caching, battery-saver backoff, bilingual **EN/HE** strings, and optional 4th **Cursor** card. |
+| **Performance, Pacing & Waste Checkup** | Incremental `.session-parse-cache.json` (`mtime+size`), `ETag`/`304 Not Modified` + 15s server hot cache, lazy-loaded tabs (`next/dynamic`), **Sustainable Pacing** ratios, **Token Waste Checkup**, and **Cost by Git Branch**. |
+| **Alerts, Statusline & Windows Tray** | Optional transition-only push alerts (**Telegram / Discord / ntfy**), zero-network terminal statusline (`npm run statusline`), pure .NET Windows tray widget (`scripts/tray-monitor.ps1`), and optional **Gemini CLI** / **OpenCode** tracking. |
 
 ---
 

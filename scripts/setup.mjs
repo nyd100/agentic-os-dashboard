@@ -37,6 +37,8 @@ const PROVIDER_CATALOG = [
   { id: "codex", label: "OpenAI Codex (GPT)", desc: "5h & weekly app-server RPC + sessions" },
   { id: "antigravity", label: "Google Antigravity (Gemini)", desc: "agy CLI usage + AI credits + brain sessions" },
   { id: "cursor", label: "Cursor IDE", desc: "Monthly request quota (state.vscdb or CURSOR_SESSION_TOKEN)" },
+  { id: "gemini-cli", label: "Gemini CLI (optional)", desc: "Local Gemini CLI session tracking" },
+  { id: "opencode", label: "OpenCode (optional)", desc: "Local OpenCode session tracking" },
 ];
 const VALID_IDS = PROVIDER_CATALOG.map((p) => p.id);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

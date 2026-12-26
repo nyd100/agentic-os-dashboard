@@ -259,6 +259,23 @@ export interface Dictionary {
   widgetOpenDashboard: string;
   widgetNow: string;
   widgetFree: string;
+
+  // Pacing, Waste Checkup, Branch Attribution, Lazy Loading
+  loadingView: string;
+  pacingFast: (ratio: number) => string;
+  pacingUnder: string;
+  pacingOn: string;
+  pacingLabel: string;
+  wasteTitle: string;
+  wasteClean: string;
+  wasteFoundCount: (n: number) => string;
+  wasteHigh: string;
+  wasteMedium: string;
+  wasteTip: string;
+  byBranchTitle: string;
+  colBranch: string;
+  colProject: string;
+  noBranchData: string;
 }
 
 const EN: Dictionary = {
@@ -514,6 +531,22 @@ const EN: Dictionary = {
   widgetOpenDashboard: "Open Dashboard",
   widgetNow: "Now",
   widgetFree: "Free",
+
+  loadingView: "Loading view...",
+  pacingFast: (ratio) => `Fast ×${ratio}`,
+  pacingUnder: "Under pace",
+  pacingOn: "On pace",
+  pacingLabel: "Pace vs. window elapsed",
+  wasteTitle: "Token Waste Checkup",
+  wasteClean: "Optimized — no instruction bloat, low-cache sessions, or Opus overkill detected.",
+  wasteFoundCount: (n) => `${n} finding${n === 1 ? "" : "s"}`,
+  wasteHigh: "High",
+  wasteMedium: "Medium",
+  wasteTip: "Tip",
+  byBranchTitle: "Cost by Git Branch",
+  colBranch: "Branch",
+  colProject: "Project",
+  noBranchData: "No Git branch metadata recorded yet.",
 };
 
 const HE: Dictionary = {
@@ -766,6 +799,22 @@ const HE: Dictionary = {
   widgetOpenDashboard: "פתח דשבורד",
   widgetNow: "עכשיו",
   widgetFree: "פנוי",
+
+  loadingView: "טוען תצוגה...",
+  pacingFast: (ratio) => `קצב מהיר ×${ratio}`,
+  pacingUnder: "מתחת לקצב",
+  pacingOn: "קצב מאוזן",
+  pacingLabel: "קצב ביחס לזמן שחלף בחלון",
+  wasteTitle: "ביקורת בזבוז טוקנים (Token Waste Checkup)",
+  wasteClean: "יעיל ונקי — לא זוהו קובצי הוראות מנופחים, Cache נמוך או בזבוז מודלים.",
+  wasteFoundCount: (n) => `${n} ממצאים`,
+  wasteHigh: "גבוה",
+  wasteMedium: "בינוני",
+  wasteTip: "טיפ",
+  byBranchTitle: "עלות לפי Git Branch",
+  colBranch: "Branch",
+  colProject: "פרויקט",
+  noBranchData: "אין עדיין נתוני ענפי Git בסשנים האחרונים.",
 };
 
 const DICTS: Record<Locale, Dictionary> = { en: EN, he: HE };

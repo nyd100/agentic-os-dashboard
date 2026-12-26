@@ -1,6 +1,7 @@
 package com.agenticos.quotawidget
 
 import android.content.Context
+import android.os.PowerManager
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -16,6 +17,16 @@ class QuotaSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        // Adaptive battery optimization: skip background polling when Power Save Mode
+        // is active and cached telemetry is still reasonably fresh (< 45 min).
+        val pm = applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        if (pm?.isPowerSaveMode == true) {
+            val cached = QuotaFetcher.loadCached(applicationContext)
+            if (cached != null && cached.staleMinutes < 45) {
+                return Result.success()
+            }
+        }
+
         return try {
             val data = QuotaFetcher.fetch(applicationContext)
             AgenticWidgetProvider.applyDataToAllWidgets(applicationContext, data)
@@ -32,6 +43,7 @@ class QuotaSyncWorker(
         fun schedule(context: Context) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
+                .setRequiresBatteryNotLow(true)
                 .build()
 
             val request = PeriodicWorkRequestBuilder<QuotaSyncWorker>(15, TimeUnit.MINUTES)

@@ -4,4 +4,13 @@
     <string name="widget_desc">Circular 5-hour and weekly quota gauges with Dark/Light mode toggle</string>
     <string name="widget_bars_name">Agentic OS · Progress Bars</string>
     <string name="widget_bars_desc">Compact horizontal progress bars and reset countdowns in Light/Dark mode</string>
+    <string name="widget_now">Now</string>
+    <string name="widget_mins_ago">%1$dm ago</string>
+    <string name="widget_error">Error</string>
+    <string name="widget_reset_prefix">Reset: %1$s</string>
+    <string name="widget_free_now">Free now</string>
+    <string name="widget_5h">5h</string>
+    <string name="widget_weekly">Weekly</string>
+    <string name="widget_monthly">Monthly</string>
+    <string name="widget_requests">Requests</string>
 </resources>

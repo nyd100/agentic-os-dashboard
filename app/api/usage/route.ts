@@ -70,6 +70,17 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const etag = `W/"${snapshot?.updatedAt || "empty"}"`;
+    if (!live && req.headers.get("if-none-match") === etag) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          "Cache-Control": "no-store, max-age=0",
+        },
+      });
+    }
+
     const payload: UsageApiResponse = {
       snapshot,
       mode: isVercel ? "vercel" : "local",
@@ -82,6 +93,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(payload, {
       headers: {
+        ETag: etag,
         "Cache-Control": "no-store, max-age=0",
       },
     });

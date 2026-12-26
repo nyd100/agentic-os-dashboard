@@ -204,7 +204,16 @@ cd android-widget
 
 ---
 
-## 8. Troubleshooting FAQ
+## 8. Optional Extras: Alerts, Statusline & Windows Tray
+
+- **Proactive Push Alerts (`scripts/alerts.mjs`):** Set any combination of `ALERT_TELEGRAM_BOT_TOKEN` + `ALERT_TELEGRAM_CHAT_ID`, `ALERT_DISCORD_WEBHOOK_URL`, or `ALERT_NTFY_TOPIC_URL` (plus optional `ALERT_THRESHOLD_PCT=85`) in `.env.local`. Alerts fire **only on state transitions** (quota crosses threshold, quota resets to fresh window, provider goes offline/recovers, or new error loop).
+- **Terminal Statusline:** Run `npm run statusline` (or `node scripts/statusline.mjs --plain` / `--json`) for instant zero-network quota output.
+- **Windows System Tray Widget:** Run `powershell -WindowStyle Hidden -File scripts/tray-monitor.ps1` for a colored live tray indicator with right-click `Open Dashboard` and `Sync Now`.
+- **Optional CLI Providers:** Add `gemini-cli` and/or `opencode` to `ENABLED_PROVIDERS` to monitor local sessions alongside the 4 primary providers.
+
+---
+
+## 9. Troubleshooting FAQ
 
 | Issue | Solution |
 | --- | --- |
