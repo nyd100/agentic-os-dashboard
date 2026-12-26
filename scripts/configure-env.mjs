@@ -43,6 +43,11 @@ if (!allowedEmail) {
 }
 
 const appName = (process.env.NEXT_PUBLIC_APP_NAME || getExisting("NEXT_PUBLIC_APP_NAME") || "Agentic OS").trim();
+const defaultLocale = (
+  process.env.NEXT_PUBLIC_DEFAULT_LOCALE ||
+  getExisting("NEXT_PUBLIC_DEFAULT_LOCALE") ||
+  "en"
+).trim().toLowerCase() === "he" ? "he" : "en";
 const enabledProviders = (
   process.env.ENABLED_PROVIDERS ||
   getExisting("ENABLED_PROVIDERS") ||
@@ -58,6 +63,7 @@ upsertLocal("AUTH_SECRET", authSecret);
 upsertLocal("WIDGET_TOKEN", widgetToken);
 upsertLocal("ALLOWED_EMAIL", allowedEmail);
 upsertLocal("NEXT_PUBLIC_APP_NAME", appName);
+upsertLocal("NEXT_PUBLIC_DEFAULT_LOCALE", defaultLocale);
 upsertLocal("ENABLED_PROVIDERS", enabledProviders);
 upsertLocal("NEXT_PUBLIC_ENABLED_PROVIDERS", enabledProviders);
 upsertLocal("LOCAL_DEV_BYPASS_AUTH", "true");
@@ -69,8 +75,6 @@ function pushVercelEnv(key, val, sensitive = true) {
     "add",
     key,
     "production,preview",
-    "--value",
-    val,
     "--force",
     "--yes",
     sensitive ? "--sensitive" : "--no-sensitive",
@@ -79,7 +83,8 @@ function pushVercelEnv(key, val, sensitive = true) {
   const finalArgs = process.platform === "win32" ? ["/d", "/c", "vercel", ...args] : args;
   execFileSync(cmd, finalArgs, {
     cwd: projectRoot,
-    stdio: ["ignore", "pipe", "pipe"],
+    input: `${val}\n`,
+    stdio: ["pipe", "pipe", "pipe"],
   });
 }
 
@@ -88,9 +93,10 @@ pushVercelEnv("AUTH_SECRET", authSecret, true);
 pushVercelEnv("WIDGET_TOKEN", widgetToken, true);
 pushVercelEnv("ALLOWED_EMAIL", allowedEmail, false);
 pushVercelEnv("NEXT_PUBLIC_APP_NAME", appName, false);
+pushVercelEnv("NEXT_PUBLIC_DEFAULT_LOCALE", defaultLocale, false);
 pushVercelEnv("ENABLED_PROVIDERS", enabledProviders, false);
 pushVercelEnv("NEXT_PUBLIC_ENABLED_PROVIDERS", enabledProviders, false);
 
 console.log(
-  `Configured secrets, ALLOWED_EMAIL, NEXT_PUBLIC_APP_NAME (${appName}), and ENABLED_PROVIDERS (${enabledProviders}) in .env.local and Vercel (production + preview).`
+  `Configured secrets, ALLOWED_EMAIL, NEXT_PUBLIC_APP_NAME (${appName}), NEXT_PUBLIC_DEFAULT_LOCALE (${defaultLocale}), and ENABLED_PROVIDERS (${enabledProviders}) in .env.local and Vercel (production + preview).`
 );

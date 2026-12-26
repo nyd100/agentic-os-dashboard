@@ -3,6 +3,8 @@
 A self-hosted, **zero-RCE** control plane for monitoring usage quotas, active agent sessions, Kanban workflows, subagent architectures, MCP servers, and ROI analytics across **Claude Code**, **OpenAI Codex**, **Google Antigravity**, and **Cursor IDE** — accessible from any desktop or mobile device via **Vercel** and protected by **fail-closed Google OAuth 2.0**, plus an optional **Android companion app** with dual home-screen widgets.
 
 > **Read-only & Push-Only by design.** Your local machine collects telemetry and *pushes* sanitized snapshots outbound to Vercel Private Blob. The web dashboard and Android widgets have **zero ability** to execute commands, access your filesystem, or send prompts to your local agents.
+>
+> **🚀 Ready to set up your own instance?** Run `npm run setup` or follow the complete step-by-step **[INSTALL.md](INSTALL.md)** guide.
 
 ---
 
@@ -97,6 +99,8 @@ flowchart LR
 ---
 
 ## Quick Start
+
+> For the complete walkthrough (including Vercel Private Blob, Google OAuth 2.0, background sync on Windows/macOS/Linux, Android APK + TWA, and troubleshooting), see **[INSTALL.md](INSTALL.md)**.
 
 ### 1. Clone & Install
 
