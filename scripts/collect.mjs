@@ -2470,10 +2470,36 @@ function buildProjectsArchitecture(sessionsWithCwd) {
 // CURSOR IDE COLLECTOR (Quota + Local Sessions)
 // ---------------------------------------------------------------------------
 const ALL_PROVIDER_IDS = ["claude", "codex", "antigravity", "cursor", "gemini-cli", "opencode"];
-const DEFAULT_PROVIDER_IDS = ["claude", "codex", "antigravity", "cursor"];
+const DEFAULT_PROVIDER_IDS = ["claude", "codex", "antigravity"];
+
+function readEnvLocalValue(key) {
+  try {
+    const envPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "..",
+      ".env.local"
+    );
+    if (!fs.existsSync(envPath)) return "";
+    const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eq = line.indexOf("=");
+      if (eq <= 0) continue;
+      if (line.slice(0, eq).trim() !== key) continue;
+      return line.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+    }
+  } catch {}
+  return "";
+}
 
 function getConfiguredProviders() {
-  const envRaw = process.env.ENABLED_PROVIDERS || "";
+  const envRaw =
+    process.env.ENABLED_PROVIDERS ||
+    process.env.NEXT_PUBLIC_ENABLED_PROVIDERS ||
+    readEnvLocalValue("ENABLED_PROVIDERS") ||
+    readEnvLocalValue("NEXT_PUBLIC_ENABLED_PROVIDERS") ||
+    "";
   if (envRaw.trim()) {
     const ids = envRaw
       .split(",")

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getAppName } from "@/lib/config";
-import { readAttentionAck, readSnapshot } from "@/lib/storage";
+import { readAttentionAck, readPreferences, readSnapshot } from "@/lib/storage";
 import type { ProviderId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -51,8 +51,13 @@ export async function GET(req: NextRequest) {
 
   let snapshot;
   let ack;
+  let prefs;
   try {
-    [snapshot, ack] = await Promise.all([readSnapshot(), readAttentionAck()]);
+    [snapshot, ack, prefs] = await Promise.all([
+      readSnapshot(),
+      readAttentionAck(),
+      readPreferences(),
+    ]);
   } catch (err) {
     console.error("[api/widget] readSnapshot failed:", err);
     return NextResponse.json({ error: "Failed to read telemetry snapshot" }, { status: 500 });
@@ -61,7 +66,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "No telemetry snapshot yet" }, { status: 404 });
   }
 
-  const etag = `W/"${snapshot.updatedAt}:${ack?.updatedAt || "0"}"`;
+  const etag = `W/"${snapshot.updatedAt}:${ack?.updatedAt || "0"}:${prefs?.updatedAt || "0"}"`;
   if (req.headers.get("if-none-match") === etag) {
     return new NextResponse(null, {
       status: 304,
@@ -72,23 +77,26 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const claude = snapshot.providers.claude;
-  const codex = snapshot.providers.codex;
-  const agy = snapshot.providers.antigravity;
-  const cursor = snapshot.providers.cursor;
-  const geminiCli = snapshot.providers["gemini-cli"];
-  const opencode = snapshot.providers.opencode;
+  const enabledProviders: ProviderId[] =
+    prefs?.visibleProviders && prefs.visibleProviders.length > 0
+      ? prefs.visibleProviders
+      : snapshot.enabledProviders && snapshot.enabledProviders.length > 0
+        ? snapshot.enabledProviders
+        : (Object.keys(snapshot.providers) as ProviderId[]);
+  const isVisible = (id: ProviderId) => enabledProviders.includes(id);
+
+  const claude = isVisible("claude") ? snapshot.providers.claude : undefined;
+  const codex = isVisible("codex") ? snapshot.providers.codex : undefined;
+  const agy = isVisible("antigravity") ? snapshot.providers.antigravity : undefined;
+  const cursor = isVisible("cursor") ? snapshot.providers.cursor : undefined;
+  const geminiCli = isVisible("gemini-cli") ? snapshot.providers["gemini-cli"] : undefined;
+  const opencode = isVisible("opencode") ? snapshot.providers.opencode : undefined;
 
   const agyGemini = agy?.groups?.find((g) => /gemini/i.test(g.name || g.id));
   const agy3p = agy?.groups?.find((g) => /claude|gpt|3p/i.test(g.name || g.id));
 
   const agyGem5h = agyGemini?.fiveHour?.usedPercent ?? agy?.fiveHour?.usedPercent ?? 0;
   const agyGem7d = agyGemini?.weekly?.usedPercent ?? agy?.weekly?.usedPercent ?? 0;
-
-  const enabledProviders: ProviderId[] =
-    snapshot.enabledProviders && snapshot.enabledProviders.length > 0
-      ? snapshot.enabledProviders
-      : (Object.keys(snapshot.providers) as ProviderId[]);
 
   // Smart Capacity Advisor: pick connected provider with lowest 5h / primary usage
   const candidates: Array<{ id: string; label: string; used5h: number }> = [];
@@ -123,6 +131,7 @@ export async function GET(req: NextRequest) {
   };
   let attentionCount = 0;
   for (const s of snapshot.sessions || []) {
+    if (!isVisible(s.provider)) continue;
     if (s.lane === "needs_attention" || (hotspotIds.has(s.id) && s.lane !== "completed")) {
       if (!isAcked(`att-s-${s.id}`, s.lastActivityAt)) attentionCount++;
     } else if (s.lane === "waiting") {

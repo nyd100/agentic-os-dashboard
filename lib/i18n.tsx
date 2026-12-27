@@ -395,6 +395,21 @@ export interface Dictionary {
   soundAlertsOff: string;
   prevPage: string;
   nextPage: string;
+  subSystemSettings: string;
+  openSettings: string;
+  settingsTitle: string;
+  settingsSubtitle: string;
+  settingsProvidersTitle: string;
+  settingsProvidersHint: string;
+  settingsSaved: string;
+  settingsSyncedAcrossDevices: string;
+  settingsResetDefaults: string;
+  settingsMinOneProvider: string;
+  settingsLocalCollectionTitle: string;
+  settingsLocalCollectionDesc: string;
+  settingsStatusConnected: string;
+  settingsStatusSignedOut: string;
+  settingsStatusNotSynced: string;
 }
 
 const EN: Dictionary = {
@@ -783,6 +798,21 @@ const EN: Dictionary = {
   soundAlertsOff: "Sound alerts muted (click to enable)",
   prevPage: "Prev",
   nextPage: "Next",
+  subSystemSettings: "Settings",
+  openSettings: "Settings",
+  settingsTitle: "Dashboard & Provider Settings",
+  settingsSubtitle: "Choose which AI tools appear across Overview, Kanban, Analytics, Config Explorer, and Android widgets.",
+  settingsProvidersTitle: "Visible AI Tools",
+  settingsProvidersHint: "Toggle tools on or off instantly. Changes sync securely across all your signed-in devices.",
+  settingsSaved: "Saved & synced",
+  settingsSyncedAcrossDevices: "Synced across devices",
+  settingsResetDefaults: "Reset defaults",
+  settingsMinOneProvider: "At least one tool must stay enabled.",
+  settingsLocalCollectionTitle: "Local Data Collection (Zero-RCE)",
+  settingsLocalCollectionDesc: "For security, the cloud dashboard cannot edit files on your PC. To stop collecting telemetry from a tool locally as well, update ENABLED_PROVIDERS in .env.local or re-run the setup wizard:",
+  settingsStatusConnected: "Connected",
+  settingsStatusSignedOut: "Signed out",
+  settingsStatusNotSynced: "Not synced locally",
 };
 
 const HE: Dictionary = {
@@ -1168,6 +1198,21 @@ const HE: Dictionary = {
   soundAlertsOff: "התראות קוליות מושתקות (לחץ להפעלה)",
   prevPage: "הקודם",
   nextPage: "הבא",
+  subSystemSettings: "הגדרות",
+  openSettings: "הגדרות",
+  settingsTitle: "הגדרות דשבורד וכלים מנוטרים",
+  settingsSubtitle: "בחר אילו כלי AI יוצגו בלוח הבקרה, Kanban, אנליטיקס, סייר הגדרות ובווידג׳טים באנדרואיד.",
+  settingsProvidersTitle: "כלים מוצגים",
+  settingsProvidersHint: "הפעל או הסתר כלים באופן מיידי. הבחירה מסתנכרנת בצורה מאובטחת בין כל המכשירים המחוברים.",
+  settingsSaved: "נשמר וסונכרן",
+  settingsSyncedAcrossDevices: "מסונכרן בין מכשירים",
+  settingsResetDefaults: "איפוס לברירת מחדל",
+  settingsMinOneProvider: "חייב להישאר לפחות כלי אחד פעיל.",
+  settingsLocalCollectionTitle: "איסוף נתונים מקומי (Zero-RCE)",
+  settingsLocalCollectionDesc: "מטעמי אבטחה, הדשבורד בענן אינו משנה קבצים במחשב שלך. כדי להפסיק גם את האיסוף המקומי של כלי מסוים, עדכן את ENABLED_PROVIDERS בקובץ .env.local או הרץ את אשף ההתקנה:",
+  settingsStatusConnected: "מחובר",
+  settingsStatusSignedOut: "מנותק",
+  settingsStatusNotSynced: "לא מסונכרן מקומית",
 };
 
 const DICTS: Record<Locale, Dictionary> = { en: EN, he: HE };

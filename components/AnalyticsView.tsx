@@ -1030,7 +1030,11 @@ export default function AnalyticsView({
       )}
 
       {/* Multi-Year Local History Lake (shared single fetch) */}
-      <HistoryLakeSection history={history} loading={historyLoading} />
+      <HistoryLakeSection
+        history={history}
+        loading={historyLoading}
+        enabledProviders={activeProviders}
+      />
     </div>
   );
 }

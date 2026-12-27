@@ -11,6 +11,7 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
+import { ALL_PROVIDERS } from "@/lib/config";
 import { formatDuration, useI18n } from "@/lib/i18n";
 import type { HistoryLakePayload, ProviderId } from "@/lib/types";
 import { formatTokensCompact, formatUsd, PROVIDER_THEMES, ProviderIcon } from "./shared";
@@ -41,11 +42,15 @@ function getIsoWeekKey(dateStr: string): string {
 export default function HistoryLakeSection({
   history: controlledHistory,
   loading: controlledLoading,
+  enabledProviders,
 }: {
   history?: HistoryLakePayload | null;
   loading?: boolean;
+  enabledProviders?: ProviderId[];
 }) {
   const { t, dir, locale } = useI18n();
+  const visibleProviderList: ProviderId[] =
+    enabledProviders && enabledProviders.length > 0 ? enabledProviders : [...ALL_PROVIDERS];
   const isControlled = controlledHistory !== undefined;
   const [internalData, setInternalData] = useState<HistoryLakePayload | null>(null);
   const [internalLoading, setInternalLoading] = useState(!isControlled);
@@ -421,7 +426,7 @@ export default function HistoryLakeSection({
               className="rounded-xl border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white"
             >
               <option value="all">{t.allFilter}</option>
-              {(["claude", "codex", "antigravity", "cursor", "gemini-cli", "opencode"] as const).map((p) => (
+              {visibleProviderList.map((p) => (
                 <option key={p} value={p}>
                   {PROVIDER_THEMES[p].shortName}
                 </option>

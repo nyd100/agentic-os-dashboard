@@ -517,6 +517,11 @@ export interface AttentionAckState {
   dismissedFleet: Record<string, string>;
 }
 
+export interface UserPreferences {
+  updatedAt: string;
+  visibleProviders: ProviderId[];
+}
+
 export interface UsageApiResponse {
   snapshot: UsageSnapshot | null;
   mode: "vercel" | "local";

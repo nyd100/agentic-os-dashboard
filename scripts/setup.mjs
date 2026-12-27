@@ -236,7 +236,7 @@ function parseProviderSelection(raw, detected) {
   const s = (raw || "").trim().toLowerCase();
   if (s === "detected") {
     const found = VALID_IDS.filter((id) => detected?.providers?.[id]);
-    return found.length > 0 ? found : ["claude", "codex", "antigravity", "cursor"];
+    return found.length > 0 ? found : ["claude", "codex", "antigravity"];
   }
   if (!s || s === "all" || s === "*") return ["claude", "codex", "antigravity", "cursor"];
   const picked = new Set();

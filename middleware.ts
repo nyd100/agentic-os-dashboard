@@ -47,5 +47,13 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/api/usage", "/api/history", "/api/attention-ack", "/api/widget-config", "/login"],
+  matcher: [
+    "/",
+    "/api/usage",
+    "/api/history",
+    "/api/attention-ack",
+    "/api/preferences",
+    "/api/widget-config",
+    "/login",
+  ],
 };

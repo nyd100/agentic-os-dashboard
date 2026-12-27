@@ -13,7 +13,6 @@ export const DEFAULT_ENABLED_PROVIDERS: readonly ProviderId[] = [
   "claude",
   "codex",
   "antigravity",
-  "cursor",
 ] as const;
 
 export function getAppName(): string {

@@ -328,6 +328,12 @@ Replace `"REPLACE_WITH_YOUR_APK_SHA256_FINGERPRINT"` in `public/.well-known/asse
 
 ---
 
+## What's New in v2.4.0
+
+- **Settings Screen (`System → Settings` & header gear button)** — toggle which AI tools (`Claude Code`, `OpenAI Codex`, `Google Antigravity`, `Cursor IDE`, `Gemini CLI`, `OpenCode`) appear across Overview, Kanban, Activity Feed, Analytics, Config Explorer, Attention Inbox, and Android home-screen widgets. Preferences sync securely across devices via `/api/preferences` (OAuth-protected, Private Blob, composite widget `ETag`).
+- **Opt-In Cursor Defaults** — `claude`, `codex`, and `antigravity` are now the clean default set; Cursor (along with Gemini CLI and OpenCode) is only collected and displayed when explicitly selected during `npm run setup`, configured in `ENABLED_PROVIDERS`, or enabled in Settings.
+- **Zero-RCE Preserved** — includes a copy-ready `ENABLED_PROVIDERS=...` helper snippet for updating local collection safely without exposing remote command execution.
+
 ## What's New in v2.3.0
 
 - **Deeper Multi-Year Local History Lake** — expanded `scripts/index-history.mjs` to scan Claude subagent trees up to `depth 6`, link `subagents/*.jsonl` spawn edges, supplement missing/0-token Codex threads from `sessions/` & `archived_sessions/`, parse Antigravity `brain/*/transcript*.jsonl` with real dates (fixing bogus `2001-01-01` timestamps), and aggregate up to **730 daily rollups + 1,000 searchable archived sessions + `allTimeSummary`**. Analytics now offers **`24h | 7d | 30d | 90d | 365d | All-Time`** backed by a single shared `/api/history` ETag fetch, weekly-grouped trend bars for long ranges, and paginated archive search.

@@ -35,6 +35,7 @@ import {
   RefreshCw,
   Search,
   Server,
+  Settings,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -42,7 +43,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { ALL_PROVIDERS } from "@/lib/config";
+import { ALL_PROVIDERS, DEFAULT_ENABLED_PROVIDERS, isValidProviderId } from "@/lib/config";
 import { formatCountdown, formatDuration, formatRelativeAgo, useI18n } from "@/lib/i18n";
 import type { AgentSession, ProviderId, ProviderSnapshot, SessionLane, UsageApiResponse } from "@/lib/types";
 import { QuotaGrid } from "./QuotaCards";
@@ -106,6 +107,10 @@ const WorkflowIntelligenceView = dynamic(() => import("./WorkflowIntelligenceVie
   loading: () => <ViewSkeleton />,
 });
 const ConfigExplorerView = dynamic(() => import("./ConfigExplorerView"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
+const SettingsView = dynamic(() => import("./SettingsView"), {
   ssr: false,
   loading: () => <ViewSkeleton />,
 });
@@ -308,7 +313,10 @@ export default function AgenticOS() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("overview");
   const [workflowMode, setWorkflowMode] = useState<"kanban" | "list" | "activity" | "flow" | "intelligence">("kanban");
-  const [systemSubTab, setSystemSubTab] = useState<"telemetry" | "config">("telemetry");
+  const [systemSubTab, setSystemSubTab] = useState<"telemetry" | "config" | "settings">("telemetry");
+  const [customVisibleProviders, setCustomVisibleProviders] = useState<ProviderId[] | null>(null);
+  const [prefsSaving, setPrefsSaving] = useState(false);
+  const [prefsSavedAt, setPrefsSavedAt] = useState<string | null>(null);
   const [orchestratorSubTab, setOrchestratorSubTab] = useState<"missions" | "architecture">("missions");
   const [soundEnabled, setSoundEnabled] = useState(false);
   const prevUnreadRef = useRef<number | null>(null);
@@ -545,7 +553,43 @@ export default function AgenticOS() {
 
   const snapshot = data?.snapshot ?? null;
   const appName = data?.appName || "Agentic OS";
-  const enabledProviders: ProviderId[] = useMemo(() => {
+
+  // Hydrate cross-device provider visibility preferences
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("agentic-os-visible-providers");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter((id): id is ProviderId => typeof id === "string" && isValidProviderId(id));
+          if (valid.length > 0) setCustomVisibleProviders(valid);
+        }
+      }
+    } catch {}
+
+    let cancelled = false;
+    fetch("/api/preferences", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const serverList = json?.preferences?.visibleProviders;
+        if (Array.isArray(serverList)) {
+          const valid = serverList.filter((id): id is ProviderId => typeof id === "string" && isValidProviderId(id));
+          if (valid.length > 0) {
+            setCustomVisibleProviders(valid);
+            try {
+              window.localStorage.setItem("agentic-os-visible-providers", JSON.stringify(valid));
+            } catch {}
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const defaultProviders: ProviderId[] = useMemo(() => {
     if (snapshot?.enabledProviders && snapshot.enabledProviders.length > 0) {
       return snapshot.enabledProviders;
     }
@@ -556,13 +600,79 @@ export default function AgenticOS() {
     if (data?.enabledProviders && data.enabledProviders.length > 0) {
       return data.enabledProviders;
     }
-    return [...ALL_PROVIDERS];
+    return [...DEFAULT_ENABLED_PROVIDERS];
   }, [snapshot, data?.enabledProviders]);
 
+  const enabledProviders: ProviderId[] = useMemo(() => {
+    if (customVisibleProviders && customVisibleProviders.length > 0) {
+      return customVisibleProviders;
+    }
+    return defaultProviders;
+  }, [customVisibleProviders, defaultProviders]);
+
+  // Reset provider filter chip if its provider was hidden in Settings
+  useEffect(() => {
+    if (providerFilter !== "all" && !enabledProviders.includes(providerFilter)) {
+      setProviderFilter("all");
+    }
+  }, [enabledProviders, providerFilter]);
+
+  const handleChangeVisibleProviders = useCallback(async (next: ProviderId[]) => {
+    if (next.length === 0) return;
+    setCustomVisibleProviders(next);
+    try {
+      window.localStorage.setItem("agentic-os-visible-providers", JSON.stringify(next));
+    } catch {}
+    setPrefsSaving(true);
+    try {
+      const res = await fetch("/api/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visibleProviders: next }),
+      });
+      if (res.ok) {
+        setPrefsSavedAt(new Date().toISOString());
+      }
+    } catch {
+      // localStorage already updated
+    } finally {
+      setPrefsSaving(false);
+    }
+  }, []);
+
+  const handleResetVisibleProviders = useCallback(async () => {
+    setCustomVisibleProviders(null);
+    try {
+      window.localStorage.removeItem("agentic-os-visible-providers");
+    } catch {}
+    setPrefsSaving(true);
+    try {
+      const res = await fetch("/api/preferences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visibleProviders: defaultProviders }),
+      });
+      if (res.ok) {
+        setPrefsSavedAt(new Date().toISOString());
+      }
+    } catch {} finally {
+      setPrefsSaving(false);
+    }
+  }, [defaultProviders]);
+
+  const visibleSessions = useMemo(
+    () => (snapshot?.sessions ?? []).filter((s) => enabledProviders.includes(s.provider)),
+    [snapshot, enabledProviders]
+  );
+
+  const filteredConfigInventory = useMemo(
+    () => (snapshot?.configInventory ?? []).filter((c) => enabledProviders.includes(c.provider)),
+    [snapshot, enabledProviders]
+  );
+
   const filteredSessions = useMemo(() => {
-    const list = snapshot?.sessions ?? [];
     const q = searchQuery.trim().toLowerCase();
-    return list.filter((s) => {
+    return visibleSessions.filter((s) => {
       if (providerFilter !== "all" && s.provider !== providerFilter) return false;
       if (!q) return true;
       return (
@@ -572,7 +682,7 @@ export default function AgenticOS() {
         (s.gitBranch || "").toLowerCase().includes(q)
       );
     });
-  }, [snapshot, providerFilter, searchQuery]);
+  }, [visibleSessions, providerFilter, searchQuery]);
 
   const overviewMetrics = useMemo(() => {
     if (!snapshot) return null;
@@ -648,7 +758,7 @@ export default function AgenticOS() {
         ? headroom.reduce((sum, h) => sum + h.remaining5h, 0) / headroom.length
         : 0;
     const headroomScore = Math.round((avgRem / 100) * 25);
-    const attentionSessions = snapshot.sessions.filter((s) => s.lane === "needs_attention");
+    const attentionSessions = visibleSessions.filter((s) => s.lane === "needs_attention");
     const errorScore = attentionSessions.length === 0 ? 20 : Math.max(4, 20 - attentionSessions.length * 6);
     const isStaleNow = snapshot.updatedAt
       ? (nowMs - new Date(snapshot.updatedAt).getTime()) / 60_000 > 25
@@ -702,7 +812,7 @@ export default function AgenticOS() {
       alerts,
       attentionCount: attentionSessions.length,
     };
-  }, [snapshot, nowMs, enabledProviders, t]);
+  }, [snapshot, visibleSessions, nowMs, enabledProviders, t]);
 
   const attentionItems = useMemo(() => {
     if (!snapshot) return [];
@@ -723,7 +833,7 @@ export default function AgenticOS() {
         .filter((h) => h.errorCount >= 3)
         .map((h) => h.sessionId)
     );
-    for (const s of snapshot.sessions) {
+    for (const s of visibleSessions) {
       if (s.lane === "needs_attention" || (hotspotIds.has(s.id) && s.lane !== "completed")) {
         items.push({
           id: `att-s-${s.id}`,
@@ -779,7 +889,7 @@ export default function AgenticOS() {
       if (a.severity !== b.severity) return a.severity === "high" ? -1 : 1;
       return new Date(b.at).getTime() - new Date(a.at).getTime();
     });
-  }, [snapshot, t]);
+  }, [snapshot, visibleSessions, t]);
 
   const isItemDismissed = useCallback(
     (item: { id: string; at: string }) => {
@@ -1187,6 +1297,18 @@ export default function AgenticOS() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => {
+                    setTab("system");
+                    setSystemSubTab("settings");
+                  }}
+                  aria-label={t.openSettings}
+                  title={t.openSettings}
+                  className="pressable inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-xs font-medium text-slate-200"
+                >
+                  <Settings className="h-3.5 w-3.5 text-sky-300" />
+                </button>
+                <button
+                  type="button"
                   onClick={toggleThemeMode}
                   aria-label={themeMode === "dark" ? t.themeToLight : t.themeToDark}
                   className="pressable inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 p-2 text-xs font-medium text-slate-200"
@@ -1309,6 +1431,23 @@ export default function AgenticOS() {
                     {unreadAttentionCount}
                   </span>
                 )}
+              </button>
+              {/* Quick jump to Settings */}
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("system");
+                  setSystemSubTab("settings");
+                }}
+                aria-label={t.openSettings}
+                title={t.openSettings}
+                className={`pressable inline-flex items-center justify-center rounded-xl border p-2 text-xs font-medium ${
+                  tab === "system" && systemSubTab === "settings"
+                    ? "border-sky-500/45 bg-sky-500/15 text-sky-200"
+                    : "border-white/10 bg-white/5 text-slate-300 hover:text-white"
+                }`}
+              >
+                <Settings className="h-3.5 w-3.5" />
               </button>
               {/* Opt-in Sound Alerts toggle (muted by default) */}
               <button
@@ -1826,7 +1965,7 @@ export default function AgenticOS() {
                           { id: "completed", label: t.laneCompletedShort, dot: "bg-slate-400", box: "border-white/10 bg-white/[0.03]", num: "text-zinc-200" },
                         ] as const
                       ).map((lane) => {
-                        const count = snapshot.sessions.filter((s) => s.lane === lane.id).length;
+                        const count = visibleSessions.filter((s) => s.lane === lane.id).length;
                         return (
                           <button
                             key={lane.id}
@@ -1870,7 +2009,7 @@ export default function AgenticOS() {
                       </div>
 
                       <div className="divide-y divide-white/[0.06]">
-                        {snapshot.sessions.slice(0, 7).map((s) => {
+                        {visibleSessions.slice(0, 7).map((s) => {
                           const theme = PROVIDER_THEMES[s.provider];
                           return (
                             <button
@@ -2014,7 +2153,7 @@ export default function AgenticOS() {
                     <ProjectArchitectureView
                       projects={snapshot.projects}
                       globalAgents={snapshot.globalAgents}
-                      sessions={snapshot.sessions}
+                      sessions={visibleSessions}
                       nowMs={nowMs}
                       initialProjectName={selectedProjectJump}
                       onSelectSession={markSessionSeen}
@@ -2065,7 +2204,7 @@ export default function AgenticOS() {
               {tab === "analytics" && (
                 <AnalyticsView
                   analytics={snapshot.analytics}
-                  sessions={snapshot.sessions}
+                  sessions={visibleSessions}
                   enabledProviders={enabledProviders}
                   onSelectSession={markSessionSeen}
                 />
@@ -2073,7 +2212,7 @@ export default function AgenticOS() {
 
               {tab === "system" && (
                 <div className="space-y-4">
-                  <div className="inline-flex rounded-xl border border-white/10 bg-black/50 p-0.5 text-xs">
+                  <div className="inline-flex flex-wrap rounded-xl border border-white/10 bg-black/50 p-0.5 text-xs">
                     <button
                       type="button"
                       onClick={() => setSystemSubTab("telemetry")}
@@ -2098,10 +2237,32 @@ export default function AgenticOS() {
                       <SlidersHorizontal className="h-3.5 w-3.5 text-sky-400" />
                       {t.subConfigExplorer}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setSystemSubTab("settings")}
+                      className={`pressable inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold ${
+                        systemSubTab === "settings"
+                          ? "bg-white/15 text-white"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <Settings className="h-3.5 w-3.5 text-violet-300" />
+                      {t.subSystemSettings}
+                    </button>
                   </div>
 
                   {systemSubTab === "config" ? (
-                    <ConfigExplorerView configInventory={snapshot.configInventory ?? []} />
+                    <ConfigExplorerView configInventory={filteredConfigInventory} />
+                  ) : systemSubTab === "settings" ? (
+                    <SettingsView
+                      visibleProviders={enabledProviders}
+                      defaultProviders={defaultProviders}
+                      providersSnapshot={snapshot.providers}
+                      saving={prefsSaving}
+                      savedAt={prefsSavedAt}
+                      onChangeProviders={handleChangeVisibleProviders}
+                      onReset={handleResetVisibleProviders}
+                    />
                   ) : (
                     <SystemView
                       system={snapshot.system}
@@ -2187,7 +2348,7 @@ export default function AgenticOS() {
           run: () => setTab(n.id),
         }))}
         projects={snapshot?.projects ?? []}
-        sessions={snapshot?.sessions ?? []}
+        sessions={visibleSessions}
         onSelectProject={(name) => {
           setSelectedProjectJump(name);
           setOrchestratorSubTab("architecture");
