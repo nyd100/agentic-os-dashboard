@@ -831,10 +831,10 @@ export default function AgenticOS() {
                 <div className="flex lg:hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-[#0b101d]/95">
                   <AgenticOsLogo className="h-6 w-6" />
                 </div>
-                <div className="min-w-0">
-                  <h1 className="text-[15px] sm:text-base font-bold text-white whitespace-nowrap">
-                    <span className="lg:hidden">{appName}</span>
-                    <span className="hidden lg:inline">
+                <div className="min-w-0 flex-1 overflow-hidden">
+                  <h1 className="text-[14.5px] sm:text-base font-bold text-white sm:truncate">
+                    <span className="xl:hidden">{appName}</span>
+                    <span className="hidden xl:inline">
                       {appName} - {t.appSubtitle}
                     </span>
                   </h1>
@@ -863,25 +863,8 @@ export default function AgenticOS() {
                 </div>
               </div>
 
-              {/* Mobile-only top-row quick icons (Inbox + Lang + Theme + Refresh + Logout) */}
+              {/* Mobile-only top-row quick icons (Lang + Theme + Refresh + Logout) */}
               <div className="flex sm:hidden items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setInboxOpen(true)}
-                  aria-label={t.waitingForYou}
-                  className={`pressable relative inline-flex items-center justify-center rounded-xl border p-2 ${
-                    attentionItems.length > 0
-                      ? "border-amber-500/45 bg-amber-500/15 text-amber-300"
-                      : "border-white/10 bg-white/5 text-slate-300"
-                  }`}
-                >
-                  <Inbox className="h-3.5 w-3.5" />
-                  {attentionItems.length > 0 && (
-                    <span className="absolute -top-1 -end-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums">
-                      {attentionItems.length}
-                    </span>
-                  )}
-                </button>
                 <button
                   type="button"
                   onClick={toggleLocale}
@@ -948,29 +931,50 @@ export default function AgenticOS() {
                 <span className="truncate">{formatRelativeAgo(snapshot?.updatedAt, nowMs, locale)}</span>
               </div>
 
-              <div className="inline-flex shrink-0 rounded-xl border border-white/10 bg-black/50 p-0.5 text-[11px]">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setDisplayMode("used")}
-                  className={`pressable rounded-lg px-2.5 py-1 font-medium ${
-                    displayMode === "used"
-                      ? "bg-white/15 text-white"
-                      : "text-slate-400 hover:text-slate-200"
+                  onClick={() => setInboxOpen(true)}
+                  aria-label={t.waitingForYou}
+                  title={t.waitingForYou}
+                  className={`pressable relative inline-flex items-center justify-center rounded-xl border p-1.5 ${
+                    attentionItems.length > 0
+                      ? "border-amber-500/45 bg-amber-500/15 text-amber-300"
+                      : "border-white/10 bg-white/5 text-slate-300"
                   }`}
                 >
-                  {t.used}
+                  <Inbox className="h-3.5 w-3.5" />
+                  {attentionItems.length > 0 && (
+                    <span className="absolute -top-1 -end-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums">
+                      {attentionItems.length}
+                    </span>
+                  )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setDisplayMode("remaining")}
-                  className={`pressable rounded-lg px-2.5 py-1 font-medium ${
-                    displayMode === "remaining"
-                      ? "bg-white/15 text-white"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  {t.remaining}
-                </button>
+
+                <div className="inline-flex shrink-0 rounded-xl border border-white/10 bg-black/50 p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setDisplayMode("used")}
+                    className={`pressable rounded-lg px-2.5 py-1 font-medium ${
+                      displayMode === "used"
+                        ? "bg-white/15 text-white"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {t.used}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDisplayMode("remaining")}
+                    className={`pressable rounded-lg px-2.5 py-1 font-medium ${
+                      displayMode === "remaining"
+                        ? "bg-white/15 text-white"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    {t.remaining}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -989,7 +993,7 @@ export default function AgenticOS() {
                 }`}
               >
                 <Inbox className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{t.waitingForYou}</span>
+                <span className="hidden xl:inline">{t.waitingForYou}</span>
                 {attentionItems.length > 0 && (
                   <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none tabular-nums animate-pulse">
                     {attentionItems.length}
