@@ -328,6 +328,15 @@ Replace `"REPLACE_WITH_YOUR_APK_SHA256_FINGERPRINT"` in `public/.well-known/asse
 
 ---
 
+## What's New in v2.3.0
+
+- **Deeper Multi-Year Local History Lake** — expanded `scripts/index-history.mjs` to scan Claude subagent trees up to `depth 6`, link `subagents/*.jsonl` spawn edges, supplement missing/0-token Codex threads from `sessions/` & `archived_sessions/`, parse Antigravity `brain/*/transcript*.jsonl` with real dates (fixing bogus `2001-01-01` timestamps), and aggregate up to **730 daily rollups + 1,000 searchable archived sessions + `allTimeSummary`**. Analytics now offers **`24h | 7d | 30d | 90d | 365d | All-Time`** backed by a single shared `/api/history` ETag fetch, weekly-grouped trend bars for long ranges, and paginated archive search.
+- **Global Activity Feed (`Workflows → Activity Feed`)** — unified cross-provider chronological event stream (`user`, `assistant`, `tool`, `subagent`, `error`) with provider/kind/project filters, search, inline detail expand, and direct jump to Session Inspector or Flow & Trace DAG.
+- **Workflow Intelligence (`Workflows → Intelligence`)** — 48-hour parallel concurrency Gantt, `Tool → Tool` execution transition flow, error propagation map, and clickable Session Complexity Scatter (`turns vs. cost`).
+- **Provider-Aware Config Explorer (`System → Config Explorer`)** — read-only, secret-redacted inventory of hooks, skills, agents, commands, rules, MCP servers, plugins, sandbox policy, and memory file sizes across Claude, Codex, Antigravity, and Cursor. Env vars, API keys, and tokens are **never** read or uploaded.
+- **Live Task / Todo Progress** — extracts `TodoWrite`/`TaskCreate`/`TaskUpdate` (Claude) and `update_plan` (Codex) into compact Kanban card pills and a segmented checklist panel inside the Session Inspector.
+- **Cost Coverage Safeguard & Alerts** — API-equivalent cost info badge, `npm run cost-snapshot` (`snapshot` / `compare`) upgrade safeguard, dynamic browser tab title (`(N) ● M · AppName`), and opt-in Web Audio chime + Desktop Notification toggle (muted by default).
+
 ## What's New in v2.1.0
 
 - **Cross-Device Alert Ack Sync (`/api/attention-ack`)** — reading or marking alerts handled on the web dashboard syncs securely to Private Blob and updates `/api/widget`'s `attentionCount` (with composite `ETag`), clearing the Android widget badge automatically **without rebuilding the APK**.

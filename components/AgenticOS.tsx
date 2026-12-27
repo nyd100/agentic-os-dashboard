@@ -6,6 +6,8 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  Bell,
+  BellOff,
   Bot,
   ChevronDown,
   ChevronLeft,
@@ -34,6 +36,8 @@ import {
   Search,
   Server,
   ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
   Sun,
   Wrench,
   X,
@@ -90,6 +94,18 @@ const FlowTraceView = dynamic(() => import("./FlowTraceView"), {
   loading: () => <ViewSkeleton />,
 });
 const OrchestratorView = dynamic(() => import("./OrchestratorView"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
+const ActivityFeedView = dynamic(() => import("./ActivityFeedView"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
+const WorkflowIntelligenceView = dynamic(() => import("./WorkflowIntelligenceView"), {
+  ssr: false,
+  loading: () => <ViewSkeleton />,
+});
+const ConfigExplorerView = dynamic(() => import("./ConfigExplorerView"), {
   ssr: false,
   loading: () => <ViewSkeleton />,
 });
@@ -291,8 +307,11 @@ export default function AgenticOS() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("overview");
-  const [workflowMode, setWorkflowMode] = useState<"kanban" | "list" | "flow">("kanban");
+  const [workflowMode, setWorkflowMode] = useState<"kanban" | "list" | "activity" | "flow" | "intelligence">("kanban");
+  const [systemSubTab, setSystemSubTab] = useState<"telemetry" | "config">("telemetry");
   const [orchestratorSubTab, setOrchestratorSubTab] = useState<"missions" | "architecture">("missions");
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const prevUnreadRef = useRef<number | null>(null);
   const [flowSelection, setFlowSelection] = useState<{ kind: "session" | "mission" | "tree"; id: string } | null>(null);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [seenAttentionMap, setSeenAttentionMap] = useState<Record<string, string>>({});
@@ -791,6 +810,71 @@ export default function AgenticOS() {
     [activeAttentionItems, isItemUnread]
   );
 
+  // Load sound alert preference (muted by default)
+  useEffect(() => {
+    try {
+      setSoundEnabled(window.localStorage.getItem("agentic-os-sound-enabled") === "1");
+    } catch {}
+  }, []);
+
+  const toggleSoundAlerts = useCallback(() => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("agentic-os-sound-enabled", next ? "1" : "0");
+      } catch {}
+      if (next && typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
+      return next;
+    });
+  }, []);
+
+  // Dynamic browser tab title showing unread alerts & active sessions
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const activeCount = snapshot?.analytics?.activeSessions ?? 0;
+    const parts: string[] = [];
+    if (unreadAttentionCount > 0) parts.push(`(${unreadAttentionCount})`);
+    if (activeCount > 0) parts.push(`● ${activeCount}`);
+    document.title = parts.length > 0 ? `${parts.join(" ")} · ${appName}` : appName;
+  }, [unreadAttentionCount, snapshot?.analytics?.activeSessions, appName]);
+
+  // Opt-in Web Audio chime + Browser Notification when unread count rises
+  useEffect(() => {
+    if (loading || !snapshot) return;
+    const prev = prevUnreadRef.current;
+    prevUnreadRef.current = unreadAttentionCount;
+    if (!soundEnabled || prev === null || unreadAttentionCount <= prev) return;
+
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
+        gain.gain.setValueAtTime(0.06, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.3);
+        osc.onended = () => ctx.close().catch(() => {});
+      }
+    } catch {}
+
+    try {
+      if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+        new Notification(appName, {
+          body: t.alertAttentionSessions(unreadAttentionCount),
+        });
+      }
+    } catch {}
+  }, [unreadAttentionCount, soundEnabled, loading, snapshot, appName, t]);
+
   const displayedInboxItems = showDismissedInbox ? attentionItems : activeAttentionItems;
 
   const persistMap = (key: string, next: Record<string, string>) => {
@@ -1226,6 +1310,20 @@ export default function AgenticOS() {
                   </span>
                 )}
               </button>
+              {/* Opt-in Sound Alerts toggle (muted by default) */}
+              <button
+                type="button"
+                onClick={toggleSoundAlerts}
+                aria-label={soundEnabled ? t.soundAlertsOn : t.soundAlertsOff}
+                title={soundEnabled ? t.soundAlertsOn : t.soundAlertsOff}
+                className={`pressable inline-flex items-center justify-center rounded-xl border p-2 text-xs font-medium ${
+                  soundEnabled
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "border-white/10 bg-white/5 text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {soundEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
+              </button>
               {/* Language Switcher (EN LTR / HE RTL) */}
               <button
                 type="button"
@@ -1319,12 +1417,12 @@ export default function AgenticOS() {
           {tab === "workflows" && (
             <div className="mx-auto mt-2.5 flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                {/* Internal Kanban / List Switcher */}
-                <div className="inline-flex shrink-0 rounded-xl border border-white/10 bg-black/50 p-0.5 text-xs">
+                {/* Internal Kanban / List / Activity Feed / Flow / Intelligence Switcher */}
+                <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar rounded-xl border border-white/10 bg-black/50 p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => setWorkflowMode("kanban")}
-                    className={`pressable inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
+                    className={`pressable inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
                       workflowMode === "kanban"
                         ? "bg-white/15 text-white"
                         : "text-slate-400 hover:text-slate-200"
@@ -1336,7 +1434,7 @@ export default function AgenticOS() {
                   <button
                     type="button"
                     onClick={() => setWorkflowMode("list")}
-                    className={`pressable inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
+                    className={`pressable inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
                       workflowMode === "list"
                         ? "bg-white/15 text-white"
                         : "text-slate-400 hover:text-slate-200"
@@ -1347,8 +1445,20 @@ export default function AgenticOS() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setWorkflowMode("activity")}
+                    className={`pressable inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
+                      workflowMode === "activity"
+                        ? "bg-white/15 text-white"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    <Activity className="h-3.5 w-3.5" />
+                    {t.modeActivityFeed}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setWorkflowMode("flow")}
-                    className={`pressable inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
+                    className={`pressable inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
                       workflowMode === "flow"
                         ? "bg-white/15 text-white"
                         : "text-slate-400 hover:text-slate-200"
@@ -1356,6 +1466,18 @@ export default function AgenticOS() {
                   >
                     <Network className="h-3.5 w-3.5" />
                     {t.modeFlow}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWorkflowMode("intelligence")}
+                    className={`pressable inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-medium ${
+                      workflowMode === "intelligence"
+                        ? "bg-white/15 text-white"
+                        : "text-slate-400 hover:text-slate-200"
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {t.modeIntelligence}
                   </button>
                 </div>
 
@@ -1909,12 +2031,28 @@ export default function AgenticOS() {
                     initialLane={kanbanInitialLane}
                     onSelectSession={markSessionSeen}
                   />
+                ) : workflowMode === "activity" ? (
+                  <ActivityFeedView
+                    sessions={filteredSessions}
+                    nowMs={nowMs}
+                    onSelectSession={markSessionSeen}
+                    onViewFlow={(sessionId) => {
+                      setFlowSelection({ kind: "session", id: sessionId });
+                      setWorkflowMode("flow");
+                    }}
+                  />
                 ) : workflowMode === "flow" ? (
                   <FlowTraceView
                     sessions={filteredSessions}
                     missions={snapshot.missions ?? []}
                     spawnTrees={snapshot.spawnTrees ?? []}
                     initialSelection={flowSelection}
+                  />
+                ) : workflowMode === "intelligence" ? (
+                  <WorkflowIntelligenceView
+                    sessions={filteredSessions}
+                    nowMs={nowMs}
+                    onSelectSession={markSessionSeen}
                   />
                 ) : (
                   <SessionsTreeView
@@ -1934,11 +2072,44 @@ export default function AgenticOS() {
               )}
 
               {tab === "system" && (
-                <SystemView
-                  system={snapshot.system}
-                  updatedAt={snapshot.updatedAt}
-                  nowMs={nowMs}
-                />
+                <div className="space-y-4">
+                  <div className="inline-flex rounded-xl border border-white/10 bg-black/50 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSystemSubTab("telemetry")}
+                      className={`pressable inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold ${
+                        systemSubTab === "telemetry"
+                          ? "bg-white/15 text-white"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <Server className="h-3.5 w-3.5 text-emerald-400" />
+                      {t.subSystemTelemetry}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSystemSubTab("config")}
+                      className={`pressable inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold ${
+                        systemSubTab === "config"
+                          ? "bg-white/15 text-white"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-sky-400" />
+                      {t.subConfigExplorer}
+                    </button>
+                  </div>
+
+                  {systemSubTab === "config" ? (
+                    <ConfigExplorerView configInventory={snapshot.configInventory ?? []} />
+                  ) : (
+                    <SystemView
+                      system={snapshot.system}
+                      updatedAt={snapshot.updatedAt}
+                      nowMs={nowMs}
+                    />
+                  )}
+                </div>
               )}
             </>
           )}

@@ -182,6 +182,7 @@ export async function POST(req: NextRequest) {
     ...(Array.isArray(body.missions) ? { missions: body.missions.slice(0, 25) } : {}),
     ...(Array.isArray(body.ledgerSummary) ? { ledgerSummary: body.ledgerSummary.slice(0, 40) } : {}),
     ...(Array.isArray(body.spawnTrees) ? { spawnTrees: body.spawnTrees.slice(0, 15) } : {}),
+    ...(Array.isArray(body.configInventory) ? { configInventory: body.configInventory.slice(0, 10) } : {}),
   };
 
   try {

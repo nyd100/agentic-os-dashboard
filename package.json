@@ -15,7 +15,8 @@
     "models": "node scripts/discover-models.mjs",
     "orchestrate": "node scripts/orchestrator.mjs",
     "ledger": "node scripts/ledger.mjs",
-    "mcp-bridge": "node scripts/agent-bridge-mcp.mjs"
+    "mcp-bridge": "node scripts/agent-bridge-mcp.mjs",
+    "cost-snapshot": "node scripts/cost-snapshot.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.0.0",

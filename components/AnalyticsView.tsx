@@ -1,16 +1,18 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
   Bot,
   Calendar,
   Cpu,
+  Database,
   DollarSign,
   Download,
   GitBranch,
+  Info,
   Layers,
   ShieldAlert,
   Sparkles,
@@ -20,7 +22,7 @@ import {
 } from "lucide-react";
 import { ALL_PROVIDERS } from "@/lib/config";
 import { useI18n } from "@/lib/i18n";
-import type { AgentSession, AnalyticsSummary, ProviderId } from "@/lib/types";
+import type { AgentSession, AnalyticsSummary, HistoryLakePayload, ProviderId } from "@/lib/types";
 import { formatTokensCompact, formatUsd, PROVIDER_THEMES, ProviderIcon } from "./shared";
 
 const HistoryLakeSection = dynamic(() => import("./HistoryLakeSection"), {
@@ -39,7 +41,7 @@ function heatColor(val: number, max: number): string {
   return "bg-blue-500/22";
 }
 
-type TimeRange = "24h" | "7d" | "all";
+type TimeRange = "24h" | "7d" | "30d" | "90d" | "365d" | "all";
 
 export default function AnalyticsView({
   analytics,
@@ -57,15 +59,150 @@ export default function AnalyticsView({
     enabledProviders && enabledProviders.length > 0 ? enabledProviders : [...ALL_PROVIDERS];
   const monthlySubsUsd = Math.max(20, activeProviders.length * 20);
   const [range, setRange] = useState<TimeRange>("all");
+  const [history, setHistory] = useState<HistoryLakePayload | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const historyEtagRef = useRef<string | null>(null);
+
+  // Fetch Local History Lake once and share with HistoryLakeSection
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const headers: Record<string, string> = {};
+        if (historyEtagRef.current) headers["If-None-Match"] = historyEtagRef.current;
+        const res = await fetch("/api/history", { headers, cache: "no-store" });
+        if (res.status === 304) {
+          if (active) setHistoryLoading(false);
+          return;
+        }
+        if (res.ok) {
+          const etag = res.headers.get("etag");
+          if (etag) historyEtagRef.current = etag;
+          const json = (await res.json()) as { history: HistoryLakePayload | null };
+          if (active) setHistory(json.history ?? null);
+        }
+      } catch {
+        // non-fatal
+      } finally {
+        if (active) setHistoryLoading(false);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const isHistoryRange = range === "30d" || range === "90d" || range === "365d" || range === "all";
 
   const filteredSessions = useMemo(() => {
     if (range === "all") return sessions;
-    const cutoff = Date.now() - (range === "24h" ? 24 : 24 * 7) * 3_600_000;
+    const hours =
+      range === "24h"
+        ? 24
+        : range === "7d"
+          ? 24 * 7
+          : range === "30d"
+            ? 24 * 30
+            : range === "90d"
+              ? 24 * 90
+              : 24 * 365;
+    const cutoff = Date.now() - hours * 3_600_000;
     return sessions.filter((s) => new Date(s.lastActivityAt).getTime() >= cutoff);
   }, [sessions, range]);
 
-  // Dynamic metrics for selected range (falls back to server summary on "all")
+  // Dynamic metrics: uses History Lake aggregates for 30d/90d/365d/all when available
   const viewMetrics = useMemo(() => {
+    const emptyByProvider = (): AnalyticsSummary["byProvider"] => ({
+      claude: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
+      codex: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
+      antigravity: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
+      cursor: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
+      "gemini-cli": { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
+      opencode: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
+    });
+
+    if (isHistoryRange && history && history.totalIndexedSessions > 0) {
+      const byProvider = emptyByProvider();
+      let cost = 0;
+      let totalTok = 0;
+      let errors = 0;
+      let sessionsCount = 0;
+
+      if (range === "all" && history.allTimeSummary) {
+        const s = history.allTimeSummary;
+        cost = s.totalCostUsd || 0;
+        totalTok = s.totalTokens || 0;
+        errors = s.totalErrors || 0;
+        sessionsCount = s.totalSessions || history.totalIndexedSessions;
+        for (const [pid, pv] of Object.entries(s.byProvider || {})) {
+          const bp = byProvider[pid as ProviderId];
+          if (bp && pv) {
+            bp.sessions = pv.sessions || 0;
+            bp.tokens = pv.tokens || 0;
+            bp.estimatedCostUsd = pv.costUsd || 0;
+          }
+        }
+        return {
+          cost: Math.round(cost * 100) / 100,
+          tokens: totalTok,
+          output: analytics.totalTokens.output,
+          reasoning: analytics.totalTokens.reasoning,
+          cacheRead: analytics.totalTokens.cacheRead,
+          cacheRatio: s.cacheHitPct ?? analytics.cacheHitRatioPct,
+          subagents: analytics.totalSubagents,
+          toolCalls: analytics.totalToolCalls,
+          errors,
+          byProvider,
+          cacheSavingsUsd: Math.round(((analytics.totalTokens.cacheRead || 0) / 1_000_000) * 2.7 * 100) / 100,
+          sessionsCount,
+          fromHistory: true,
+        };
+      }
+
+      const days = range === "30d" ? 30 : range === "90d" ? 90 : range === "365d" ? 365 : 99999;
+      const cutoff = days >= 9999 ? "" : new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
+      for (const row of history.dailyRollups || []) {
+        if (cutoff && row.date < cutoff) continue;
+        sessionsCount += row.sessions || 0;
+        totalTok += row.tokens || 0;
+        cost += row.costUsd || 0;
+        errors += row.errors || 0;
+        for (const [pid, pv] of Object.entries(row.byProvider || {})) {
+          const bp = byProvider[pid as ProviderId];
+          if (bp && pv) {
+            bp.sessions += pv.sessions || 0;
+            bp.tokens += pv.tokens || 0;
+            bp.estimatedCostUsd += pv.costUsd || 0;
+          }
+        }
+      }
+      // Preserve live active/toolCalls/subagents counters per provider from current snapshot
+      for (const pid of ALL_PROVIDERS) {
+        const liveBp = analytics.byProvider[pid];
+        if (liveBp && byProvider[pid]) {
+          byProvider[pid].active = liveBp.active;
+          byProvider[pid].toolCalls = liveBp.toolCalls;
+          byProvider[pid].subagents = liveBp.subagents;
+        }
+      }
+      return {
+        cost: Math.round(cost * 100) / 100,
+        tokens: totalTok,
+        output: analytics.totalTokens.output,
+        reasoning: analytics.totalTokens.reasoning,
+        cacheRead: analytics.totalTokens.cacheRead,
+        cacheRatio: history.allTimeSummary?.cacheHitPct ?? analytics.cacheHitRatioPct,
+        subagents: analytics.totalSubagents,
+        toolCalls: analytics.totalToolCalls,
+        errors,
+        byProvider,
+        cacheSavingsUsd: Math.round(((analytics.totalTokens.cacheRead || 0) / 1_000_000) * 2.7 * 100) / 100,
+        sessionsCount,
+        fromHistory: true,
+      };
+    }
+
     if (range === "all") {
       const cacheSavingsUsd = Math.round(((analytics.totalTokens.cacheRead || 0) / 1_000_000) * 2.7 * 100) / 100;
       return {
@@ -81,17 +218,11 @@ export default function AnalyticsView({
         byProvider: analytics.byProvider,
         cacheSavingsUsd,
         sessionsCount: sessions.length,
+        fromHistory: false,
       };
     }
 
-    const byProvider: AnalyticsSummary["byProvider"] = {
-      claude: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
-      codex: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
-      antigravity: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
-      cursor: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
-      "gemini-cli": { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
-      opencode: { sessions: 0, active: 0, tokens: 0, estimatedCostUsd: 0, toolCalls: 0, subagents: 0 },
-    };
+    const byProvider = emptyByProvider();
     let cost = 0;
     let totalTok = 0;
     let output = 0;
@@ -140,8 +271,9 @@ export default function AnalyticsView({
       byProvider,
       cacheSavingsUsd,
       sessionsCount: filteredSessions.length,
+      fromHistory: false,
     };
-  }, [analytics, filteredSessions, range, sessions.length]);
+  }, [analytics, filteredSessions, range, sessions.length, isHistoryRange, history]);
 
   // 7-Day Multi-Agent Stacked Activity & Cost Chart
   const sevenDayStacked = useMemo(() => {
@@ -246,14 +378,17 @@ export default function AnalyticsView({
     <div className="space-y-5 sm:space-y-6 text-start" dir={dir}>
       {/* Time-Range Filter + Export Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 px-3.5 py-2.5 sm:px-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-slate-300">{t.timeRange}</span>
-          <div className="inline-flex rounded-xl border border-white/10 bg-black/50 p-0.5 text-xs">
+          <div className="inline-flex flex-wrap rounded-xl border border-white/10 bg-black/50 p-0.5 text-xs">
             {(
               [
                 { id: "24h", label: t.range24h },
                 { id: "7d", label: t.range7d },
-                { id: "all", label: t.rangeAll },
+                { id: "30d", label: t.range30d },
+                { id: "90d", label: t.range90d },
+                { id: "365d", label: t.range365d },
+                { id: "all", label: t.rangeAllTime },
               ] as const
             ).map((opt) => (
               <button
@@ -270,6 +405,15 @@ export default function AnalyticsView({
               </button>
             ))}
           </div>
+          {viewMetrics.fromHistory && history?.dateRange?.earliest && (
+            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[10px] font-medium text-emerald-300">
+              <Database className="h-3 w-3 shrink-0" />
+              <span>{t.allTimeHistoryBanner}</span>
+              <span className="hidden md:inline font-mono" dir="ltr">
+                ({history.dateRange.earliest.slice(0, 10)} → {(history.dateRange.latest || "").slice(0, 10)})
+              </span>
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -331,9 +475,18 @@ export default function AnalyticsView({
       {/* Top KPI Grid */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4 tabular-nums">
         <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-3.5 sm:p-4">
-          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-400">
-            <DollarSign className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span className="truncate">{t.usageValueLabel(viewMetrics.sessionsCount)}</span>
+          <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs text-slate-400">
+            <span className="flex items-center gap-1.5 min-w-0">
+              <DollarSign className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span className="truncate">{t.usageValueLabel(viewMetrics.sessionsCount)}</span>
+            </span>
+            <span
+              title={t.costCoverageDesc}
+              className="inline-flex shrink-0 cursor-help items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[9.5px] font-medium text-emerald-300"
+            >
+              <Info className="h-2.5 w-2.5" />
+              <span className="hidden sm:inline">{t.costCoverageLabel}</span>
+            </span>
           </div>
           <div className="mt-1.5 font-mono text-xl sm:text-2xl font-bold text-white">
             {formatUsd(viewMetrics.cost)}
@@ -876,8 +1029,8 @@ export default function AnalyticsView({
         </div>
       )}
 
-      {/* 365-Day Local History Lake (lazily fetched from /api/history) */}
-      <HistoryLakeSection />
+      {/* Multi-Year Local History Lake (shared single fetch) */}
+      <HistoryLakeSection history={history} loading={historyLoading} />
     </div>
   );
 }

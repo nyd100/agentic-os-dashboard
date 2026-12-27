@@ -66,6 +66,30 @@ function SessionCard({
         )}
       </div>
 
+      {session.todos && session.todos.length > 0 && (() => {
+        const done = session.todos.filter((td) => td.status === "completed").length;
+        const total = session.todos.length;
+        const inProg = session.todos.filter((td) => td.status === "in_progress").length;
+        const donePct = Math.round((done / total) * 100);
+        const progPct = Math.round((inProg / total) * 100);
+        return (
+          <div className="mt-2 flex items-center gap-2">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 tabular-nums">
+              <CheckCircle2 className="h-2.5 w-2.5" />
+              {done}/{total}
+            </span>
+            <div className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+              {donePct > 0 && (
+                <div className="h-full bg-emerald-400" style={{ width: `${donePct}%` }} />
+              )}
+              {progPct > 0 && (
+                <div className="h-full bg-sky-400" style={{ width: `${progPct}%` }} />
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
         <div className="flex items-center gap-2.5 text-zinc-400 font-mono">
           <span className="inline-flex items-center gap-1">

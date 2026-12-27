@@ -96,6 +96,12 @@ export interface TimelineEvent {
   detail?: string | null;
 }
 
+export interface SessionTodoItem {
+  id: string;
+  content: string;
+  status: "pending" | "in_progress" | "completed";
+}
+
 export interface AgentSession {
   id: string;
   provider: ProviderId;
@@ -116,6 +122,30 @@ export interface AgentSession {
   estimatedCostUsd: number;
   subagents: SubagentSummary[];
   timeline: TimelineEvent[];
+  todos?: SessionTodoItem[];
+}
+
+export interface ProviderConfigSummary {
+  provider: ProviderId;
+  installed: boolean;
+  configFile?: string | null;
+  defaultModel?: string | null;
+  sandboxPolicy?: string | null;
+  approvalMode?: string | null;
+  reasoningEffort?: string | null;
+  hooksCount: number;
+  hookEvents: string[];
+  skillsCount: number;
+  skills: string[];
+  agentsCount: number;
+  agents: string[];
+  commandsCount: number;
+  commands: string[];
+  rulesCount: number;
+  rules: string[];
+  mcpServers: string[];
+  plugins: string[];
+  memoryFiles: Array<{ name: string; sizeKb: number }>;
 }
 
 export interface ConfiguredAgent {
@@ -429,11 +459,23 @@ export interface HistoryArchiveEntry {
   subagentsCount: number;
 }
 
+export interface HistoryAllTimeSummary {
+  totalSessions: number;
+  totalTokens: number;
+  totalCostUsd: number;
+  totalErrors: number;
+  cacheHitPct: number;
+  byProvider: Partial<
+    Record<ProviderId, { sessions: number; tokens: number; costUsd: number }>
+  >;
+}
+
 export interface HistoryLakePayload {
   version: 1;
   updatedAt: string;
   totalIndexedSessions: number;
   dateRange: { earliest: string | null; latest: string | null };
+  allTimeSummary?: HistoryAllTimeSummary;
   dailyRollups: HistoryDailyRollup[];
   quotaTimeseries: HistoryPoint[];
   modelScorecard: HistoryModelScore[];
@@ -459,6 +501,7 @@ export interface UsageSnapshot {
   missions?: LocalMission[];
   ledgerSummary?: LedgerSummaryItem[];
   spawnTrees?: SpawnGraphTree[];
+  configInventory?: ProviderConfigSummary[];
 }
 
 export interface AuthUser {

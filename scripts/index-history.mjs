@@ -8,12 +8,21 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const defaultProjectRoot = path.resolve(__dirname, "..");
 
 const MAX_LINE_BYTES = 512 * 1024;
-const MAX_DAYS_ROLLUP = 365;
-const MAX_ARCHIVE_ENTRIES = 350;
+const MAX_DAYS_ROLLUP = 730;
+const MAX_ARCHIVE_ENTRIES = 1000;
 const MAX_HOTSPOTS = 25;
 const MAX_PROJECTS = 40;
 const MAX_SPAWN_TREES = 15;
 const QUOTA_RETENTION_DAYS = 90;
+
+function isPlausibleDate(isoOrVal) {
+  if (!isoOrVal) return null;
+  const d = new Date(isoOrVal);
+  if (Number.isNaN(d.getTime())) return null;
+  const year = d.getUTCFullYear();
+  if (year < 2024 || year > 2035) return null;
+  return d.toISOString();
+}
 
 function getDataDir() {
   const dir = process.env.AGENTIC_OS_DATA_DIR || path.join(os.homedir(), ".agentic-os");
@@ -326,8 +335,11 @@ async function parseClaudeJsonlFast(fileInfo) {
   }
 
   const baseId = path.basename(fileInfo.path, ".jsonl");
-  const lastActivityAt = lastTs || new Date(fileInfo.mtimeMs).toISOString();
-  const startedAt = firstTs || new Date(fileInfo.birthtimeMs || fileInfo.mtimeMs).toISOString();
+  const normPath = fileInfo.path.replace(/\\/g, "/");
+  const subMatch = normPath.match(/\/([^/]+)\/subagents\/[^/]+\.jsonl$/i);
+  const parentId = subMatch ? `claude:${subMatch[1]}` : null;
+  const lastActivityAt = isPlausibleDate(lastTs) || new Date(fileInfo.mtimeMs).toISOString();
+  const startedAt = isPlausibleDate(firstTs) || new Date(fileInfo.birthtimeMs || fileInfo.mtimeMs).toISOString();
   const durationSec = Math.max(
     0,
     Math.min(86400 * 7, Math.floor((new Date(lastActivityAt).getTime() - new Date(startedAt).getTime()) / 1000))
@@ -339,7 +351,7 @@ async function parseClaudeJsonlFast(fileInfo) {
     session: {
       id: `claude:${baseId}`,
       provider: "claude",
-      title: title || `Claude Session ${baseId.slice(0, 8)}`,
+      title: title || (parentId ? `Subagent ${baseId.slice(0, 8)}` : `Claude Session ${baseId.slice(0, 8)}`),
       project,
       gitBranch,
       model,
@@ -357,22 +369,21 @@ async function parseClaudeJsonlFast(fileInfo) {
       tokensTotal,
       estimatedCostUsd: cost,
       subagentsCount: subagents,
-      parentId: null,
+      parentId,
     },
     fileEdits: [...fileEdits.values()],
   };
 }
 
-async function indexClaudeArchive(db, getFileMeta, upsertFileMeta, upsertSession, upsertHotspot) {
+async function indexClaudeArchive(db, getFileMeta, upsertFileMeta, upsertSession, upsertHotspot, upsertEdge) {
   const claudeProjectsDir = path.join(os.homedir(), ".claude", "projects");
   if (!fs.existsSync(claudeProjectsDir)) return { scanned: 0, skipped: 0 };
 
-  const files = collectFilesRecursive(claudeProjectsDir, ".jsonl", [], 0, 3);
+  const files = collectFilesRecursive(claudeProjectsDir, ".jsonl", [], 0, 6);
   let scanned = 0;
   let skipped = 0;
 
   for (const f of files) {
-    // Skip tiny subagent scratch files when indexing top-level sessions, count them lazily
     if (f.size < 120) continue;
     const prev = getFileMeta.get(f.path);
     if (prev && Math.abs(prev.mtime_ms - f.mtimeMs) < 1 && prev.size === f.size) {
@@ -404,6 +415,9 @@ async function indexClaudeArchive(db, getFileMeta, upsertFileMeta, upsertSession
         session.subagentsCount,
         session.parentId
       );
+      if (session.parentId) {
+        upsertEdge.run(session.parentId, session.id, "claude", "completed");
+      }
       for (const ed of fileEdits) {
         upsertHotspot.run(
           ed.fileKey,
@@ -557,10 +571,17 @@ async function indexAntigravitySqlite(db, upsertSession, upsertEdge) {
     for (const r of rows) {
       const id = String(r.conversation_id || "").trim();
       if (!id) continue;
-      let lastActivityAt = new Date().toISOString();
-      if (r.last_modified_time) {
-        const d = new Date(r.last_modified_time);
-        if (!Number.isNaN(d.getTime())) lastActivityAt = d.toISOString();
+      let lastActivityAt = isPlausibleDate(r.last_modified_time);
+      if (!lastActivityAt) {
+        const dbFile = path.join(os.homedir(), ".gemini", "antigravity", "conversations", `${id}.db`);
+        const brainSub = path.join(os.homedir(), ".gemini", "antigravity", "brain", id);
+        if (fs.existsSync(dbFile)) {
+          try { lastActivityAt = new Date(fs.statSync(dbFile).mtimeMs).toISOString(); } catch {}
+        }
+        if (!lastActivityAt && fs.existsSync(brainSub)) {
+          try { lastActivityAt = new Date(fs.statSync(brainSub).mtimeMs).toISOString(); } catch {}
+        }
+        if (!lastActivityAt) lastActivityAt = new Date().toISOString();
       }
       let project = "general";
       if (r.workspace_uris) {
@@ -739,11 +760,42 @@ export function upsertQuotaPoint(db, snapshot) {
 }
 
 function buildPayloadFromDb(db) {
-  const countRow = db.prepare(`SELECT COUNT(*) AS c, MIN(last_activity_at) AS minT, MAX(last_activity_at) AS maxT FROM sessions_index`).get();
+  const countRow = db
+    .prepare(
+      `SELECT COUNT(*) AS c, MIN(last_activity_at) AS minT, MAX(last_activity_at) AS maxT,
+              SUM(tokens_total) AS tok, SUM(estimated_cost_usd) AS cost, SUM(error_count) AS errs,
+              SUM(tokens_input) AS tin, SUM(tokens_cache_read) AS tcr
+       FROM sessions_index`
+    )
+    .get();
   const totalIndexedSessions = Number(countRow?.c || 0);
-  const cutoff365 = new Date(Date.now() - MAX_DAYS_ROLLUP * 86400_000).toISOString().slice(0, 10);
+  const allTin = Number(countRow?.tin || 0);
+  const allTcr = Number(countRow?.tcr || 0);
+  const provAllRows = db
+    .prepare(
+      `SELECT provider, COUNT(*) AS sessions, SUM(tokens_total) AS tokens, SUM(estimated_cost_usd) AS cost
+       FROM sessions_index GROUP BY provider`
+    )
+    .all();
+  const allByProvider = {};
+  for (const pr of provAllRows) {
+    allByProvider[pr.provider] = {
+      sessions: Number(pr.sessions || 0),
+      tokens: Number(pr.tokens || 0),
+      costUsd: Math.round(Number(pr.cost || 0) * 100) / 100,
+    };
+  }
+  const allTimeSummary = {
+    totalSessions: totalIndexedSessions,
+    totalTokens: Number(countRow?.tok || 0),
+    totalCostUsd: Math.round(Number(countRow?.cost || 0) * 100) / 100,
+    totalErrors: Number(countRow?.errs || 0),
+    cacheHitPct: allTin + allTcr > 0 ? Math.round((allTcr / (allTin + allTcr)) * 100) : 0,
+    byProvider: allByProvider,
+  };
+  const cutoff730 = new Date(Date.now() - MAX_DAYS_ROLLUP * 86400_000).toISOString().slice(0, 10);
 
-  // Daily rollups (up to 365 days)
+  // Daily rollups (up to 730 days)
   const dayRows = db
     .prepare(
       `SELECT substr(last_activity_at, 1, 10) AS date, provider, COUNT(*) AS sessions,
@@ -753,7 +805,7 @@ function buildPayloadFromDb(db) {
        GROUP BY date, provider
        ORDER BY date ASC`
     )
-    .all(cutoff365);
+    .all(cutoff730);
 
   const dayMap = new Map();
   for (const r of dayRows) {
@@ -844,7 +896,7 @@ function buildPayloadFromDb(db) {
     )
     .all(MAX_HOTSPOTS);
 
-  // Recent searchable archive (up to 350)
+  // Recent searchable archive (up to 1000 compact entries)
   const archiveRows = db
     .prepare(
       `SELECT id, provider, title, project, git_branch AS gitBranch, model, last_activity_at AS lastActivityAt,
@@ -855,7 +907,8 @@ function buildPayloadFromDb(db) {
        ORDER BY last_activity_at DESC
        LIMIT ?`
     )
-    .all(MAX_ARCHIVE_ENTRIES);
+    .all(MAX_ARCHIVE_ENTRIES)
+    .map((r) => ({ ...r, title: String(r.title || "").slice(0, 72) }));
 
   // Quota timeseries (downsampled to hourly buckets)
   const qRows = db
@@ -894,6 +947,7 @@ function buildPayloadFromDb(db) {
       earliest: countRow?.minT || null,
       latest: countRow?.maxT || null,
     },
+    allTimeSummary,
     dailyRollups: [...dayMap.values()].slice(-MAX_DAYS_ROLLUP),
     quotaTimeseries: [...hourlyQuota.values()].slice(-2160),
     modelScorecard,
@@ -943,9 +997,142 @@ export async function indexLocalHistory({
       `INSERT OR REPLACE INTO spawn_edges (parent_id, child_id, provider, status) VALUES (?, ?, ?, ?)`
     );
 
-    const claudeStats = await indexClaudeArchive(db, getFileMeta, upsertFileMeta, upsertSession, upsertHotspot);
+    const claudeStats = await indexClaudeArchive(db, getFileMeta, upsertFileMeta, upsertSession, upsertHotspot, upsertEdge);
     const codexStats = await indexCodexSqlite(db, extraCodexDirs, upsertSession, upsertEdge);
     const agyStats = await indexAntigravitySqlite(db, upsertSession, upsertEdge);
+
+    // Supplement Codex from sessions/ & archived_sessions/ JSONL for any missing or 0-token threads
+    try {
+      const codexDirs = [path.join(os.homedir(), ".codex"), ...parseExtraCodexDirs(extraCodexDirs)];
+      const existingCodex = new Map(
+        db.prepare(`SELECT id, tokens_total FROM sessions_index WHERE provider = 'codex'`).all().map((r) => [r.id, Number(r.tokens_total || 0)])
+      );
+      for (const cdir of codexDirs) {
+        for (const sub of ["sessions", "archived_sessions"]) {
+          const fullSub = path.join(cdir, sub);
+          if (!fs.existsSync(fullSub)) continue;
+          const jFiles = collectFilesRecursive(fullSub, ".jsonl", [], 0, 5);
+          for (const jf of jFiles) {
+            if (jf.size < 120) continue;
+            const prevMeta = getFileMeta.get(jf.path);
+            if (prevMeta && Math.abs(prevMeta.mtime_ms - jf.mtimeMs) < 1 && prevMeta.size === jf.size) continue;
+            try {
+              const stream = fs.createReadStream(jf.path, { encoding: "utf8" });
+              const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+              let sid = path.basename(jf.path, ".jsonl");
+              let project = "general";
+              let model = "codex";
+              let title = "";
+              let branch = null;
+              let firstTs = null;
+              let lastTs = null;
+              let tokTotal = 0;
+              let turns = 0;
+              let tools = 0;
+              let errs = 0;
+              for await (const line of rl) {
+                if (!line || line.length > MAX_LINE_BYTES) continue;
+                if (!line.includes("session_meta") && !line.includes("token_count") && !line.includes("turn_context") && !line.includes("user_message") && !line.includes("function_call") && !line.includes('"error"')) continue;
+                let obj; try { obj = JSON.parse(line); } catch { continue; }
+                const ts = isPlausibleDate(obj.timestamp);
+                if (ts) { if (!firstTs || ts < firstTs) firstTs = ts; if (!lastTs || ts > lastTs) lastTs = ts; }
+                if (obj.type === "session_meta" && obj.payload) {
+                  if (obj.payload.id) sid = String(obj.payload.id);
+                  if (obj.payload.cwd) project = extractProjectName(obj.payload.cwd);
+                  if (obj.payload.git?.branch) branch = String(obj.payload.git.branch).slice(0, 80);
+                } else if (obj.type === "turn_context" && obj.payload?.model) {
+                  model = String(obj.payload.model).slice(0, 80);
+                } else if (obj.type === "event_msg" && obj.payload) {
+                  if (obj.payload.type === "token_count" && obj.payload.info?.total_token_usage?.total_tokens) {
+                    tokTotal = Math.max(tokTotal, Number(obj.payload.info.total_token_usage.total_tokens || 0));
+                  } else if (obj.payload.type === "user_message") {
+                    turns++;
+                    if (!title && obj.payload.message) title = sanitizeText(String(obj.payload.message), 100);
+                  } else if (obj.payload.type === "error") errs++;
+                } else if (obj.type === "response_item" && obj.payload?.type === "function_call") {
+                  tools++;
+                }
+              }
+              const fullId = `codex:${sid}`;
+              if (!existingCodex.has(fullId) || existingCodex.get(fullId) === 0) {
+                const startIso = firstTs || new Date(jf.birthtimeMs || jf.mtimeMs).toISOString();
+                const endIso = lastTs || new Date(jf.mtimeMs).toISOString();
+                const dur = Math.max(0, Math.min(86400 * 7, Math.floor((new Date(endIso).getTime() - new Date(startIso).getTime()) / 1000)));
+                upsertSession.run(
+                  fullId, "codex", title || `Codex Session ${sid.slice(0, 8)}`, project, branch, model,
+                  startIso, endIso, dur, Math.max(1, turns), tools, errs,
+                  Math.round(tokTotal * 0.65), Math.round(tokTotal * 0.15), Math.round(tokTotal * 0.2), 0, 0, tokTotal,
+                  estimateCostUsd(model, { input: Math.round(tokTotal * 0.65), output: Math.round(tokTotal * 0.15), cacheRead: Math.round(tokTotal * 0.2), cacheWrite: 0, reasoning: 0 }),
+                  0, null
+                );
+                existingCodex.set(fullId, tokTotal);
+              }
+              upsertFileMeta.run(jf.path, jf.mtimeMs, jf.size, new Date().toISOString());
+            } catch {
+              // skip corrupt codex jsonl
+            }
+          }
+        }
+      }
+    } catch {
+      // non-fatal
+    }
+
+    // Supplement Antigravity from brain/*/transcript*.jsonl for turns, tools, errors & real dates
+    try {
+      const brainDir = path.join(os.homedir(), ".gemini", "antigravity", "brain");
+      if (fs.existsSync(brainDir)) {
+        const tFiles = collectFilesRecursive(brainDir, ".jsonl", [], 0, 4).filter((f) => /transcript/i.test(path.basename(f.path)));
+        for (const tf of tFiles) {
+          const prevMeta = getFileMeta.get(tf.path);
+          if (prevMeta && Math.abs(prevMeta.mtime_ms - tf.mtimeMs) < 1 && prevMeta.size === tf.size) continue;
+          const rel = path.relative(brainDir, tf.path).replace(/\\/g, "/");
+          const convId = rel.split("/")[0];
+          if (!convId || convId === "tempmediaStorage") continue;
+          try {
+            const stream = fs.createReadStream(tf.path, { encoding: "utf8" });
+            const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+            let firstTs = null;
+            let lastTs = null;
+            let turns = 0;
+            let tools = 0;
+            let errs = 0;
+            let title = "";
+            for await (const line of rl) {
+              if (!line || line.length > MAX_LINE_BYTES) continue;
+              let obj; try { obj = JSON.parse(line); } catch { continue; }
+              const ts = isPlausibleDate(obj.timestamp || obj.created_at || obj.at);
+              if (ts) { if (!firstTs || ts < firstTs) firstTs = ts; if (!lastTs || ts > lastTs) lastTs = ts; }
+              const role = obj.role || obj.type || "";
+              if (role === "user") {
+                turns++;
+                if (!title && obj.content) {
+                  title = sanitizeText(typeof obj.content === "string" ? obj.content : JSON.stringify(obj.content), 90);
+                }
+              }
+              if (role === "tool" || obj.tool_calls) tools++;
+              if (obj.error || role === "error") errs++;
+            }
+            const fullId = `antigravity:${convId}`;
+            const endIso = lastTs || new Date(tf.mtimeMs).toISOString();
+            const startIso = firstTs || new Date(tf.birthtimeMs || tf.mtimeMs).toISOString();
+            const existingAgy = db.prepare(`SELECT title, project, parent_id FROM sessions_index WHERE id = ?`).get(fullId);
+            if (!existingAgy) {
+              upsertSession.run(fullId, "antigravity", title || `Antigravity · ${convId.slice(0, 8)}`, "general", null, "gemini", startIso, endIso, 0, Math.max(1, turns), tools, errs, 0, 0, 0, 0, 0, 0, 0, 0, null);
+            } else {
+              db.prepare(
+                `UPDATE sessions_index SET last_activity_at = ?, turns_count = MAX(turns_count, ?), tool_calls_count = MAX(tool_calls_count, ?), error_count = MAX(error_count, ?) WHERE id = ?`
+              ).run(endIso, Math.max(1, turns), tools, errs, fullId);
+            }
+            upsertFileMeta.run(tf.path, tf.mtimeMs, tf.size, new Date().toISOString());
+          } catch {
+            // skip
+          }
+        }
+      }
+    } catch {
+      // non-fatal
+    }
 
     // Seed any live snapshot sessions (e.g. cursor, gemini-cli, opencode) too
     if (Array.isArray(snapshot?.sessions)) {

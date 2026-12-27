@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Database,
   FileCode2,
   Search,
@@ -14,8 +16,10 @@ import type { HistoryLakePayload, ProviderId } from "@/lib/types";
 import { formatTokensCompact, formatUsd, PROVIDER_THEMES, ProviderIcon } from "./shared";
 
 type HeatMetric = "sessions" | "cost" | "tokens";
-type TrendDays = 30 | 90 | 365;
+type TrendDays = 30 | 90 | 365 | "all";
 type SortKey = "totalCostUsd" | "sessions" | "costPerTurn" | "cacheHitPct" | "errorRatePct";
+
+const ARCHIVE_PAGE_SIZE = 25;
 
 function cellColor(val: number, max: number): string {
   if (val <= 0) return "bg-white/[0.05]";
@@ -26,18 +30,35 @@ function cellColor(val: number, max: number): string {
   return "bg-emerald-500/22";
 }
 
-export default function HistoryLakeSection() {
+function getIsoWeekKey(dateStr: string): string {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return dateStr.slice(0, 7);
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() - day + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export default function HistoryLakeSection({
+  history: controlledHistory,
+  loading: controlledLoading,
+}: {
+  history?: HistoryLakePayload | null;
+  loading?: boolean;
+}) {
   const { t, dir, locale } = useI18n();
-  const [data, setData] = useState<HistoryLakePayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const isControlled = controlledHistory !== undefined;
+  const [internalData, setInternalData] = useState<HistoryLakePayload | null>(null);
+  const [internalLoading, setInternalLoading] = useState(!isControlled);
   const [metric, setMetric] = useState<HeatMetric>("sessions");
   const [trendDays, setTrendDays] = useState<TrendDays>(90);
   const [sortBy, setSortBy] = useState<SortKey>("totalCostUsd");
   const [search, setSearch] = useState("");
   const [provFilter, setProvFilter] = useState<"all" | ProviderId>("all");
+  const [page, setPage] = useState(1);
   const etagRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (isControlled) return;
     let active = true;
     const load = async () => {
       try {
@@ -45,26 +66,29 @@ export default function HistoryLakeSection() {
         if (etagRef.current) headers["If-None-Match"] = etagRef.current;
         const res = await fetch("/api/history", { headers, cache: "no-store" });
         if (res.status === 304) {
-          setLoading(false);
+          setInternalLoading(false);
           return;
         }
         if (res.ok) {
           const etag = res.headers.get("etag");
           if (etag) etagRef.current = etag;
           const json = (await res.json()) as { history: HistoryLakePayload | null };
-          if (active) setData(json.history ?? null);
+          if (active) setInternalData(json.history ?? null);
         }
       } catch {
         // non-fatal
       } finally {
-        if (active) setLoading(false);
+        if (active) setInternalLoading(false);
       }
     };
     load();
     return () => {
       active = false;
     };
-  }, []);
+  }, [isControlled]);
+
+  const data = isControlled ? controlledHistory : internalData;
+  const loading = isControlled ? Boolean(controlledLoading) : internalLoading;
 
   const dayLookup = useMemo(() => {
     const map = new Map<string, HistoryLakePayload["dailyRollups"][number]>();
@@ -94,8 +118,38 @@ export default function HistoryLakeSection() {
 
   const trendData = useMemo(() => {
     const rows = data?.dailyRollups || [];
+    const filtered =
+      trendDays === "all"
+        ? rows
+        : rows.filter((r) => {
+            const cutoff = new Date(Date.now() - trendDays * 86400_000).toISOString().slice(0, 10);
+            return r.date >= cutoff;
+          });
+    // Group weekly when range exceeds 120 days so full multi-month/year span fits cleanly
+    if (filtered.length <= 120) {
+      return filtered.map((r) => ({
+        key: r.date,
+        label: r.date,
+        sessions: r.sessions,
+        costUsd: r.costUsd || 0,
+      }));
+    }
+    const buckets = new Map<string, { key: string; label: string; sessions: number; costUsd: number }>();
+    for (const r of filtered) {
+      const wk = getIsoWeekKey(r.date);
+      const cur = buckets.get(wk) || { key: wk, label: `W/${wk}`, sessions: 0, costUsd: 0 };
+      cur.sessions += r.sessions;
+      cur.costUsd += r.costUsd || 0;
+      buckets.set(wk, cur);
+    }
+    return [...buckets.values()].sort((a, b) => a.key.localeCompare(b.key));
+  }, [data, trendDays]);
+
+  const trendGroupedWeekly = useMemo(() => {
+    const rows = data?.dailyRollups || [];
+    if (trendDays === "all") return rows.length > 120;
     const cutoff = new Date(Date.now() - trendDays * 86400_000).toISOString().slice(0, 10);
-    return rows.filter((r) => r.date >= cutoff);
+    return rows.filter((r) => r.date >= cutoff).length > 120;
   }, [data, trendDays]);
 
   const maxTrendCost = useMemo(
@@ -122,6 +176,17 @@ export default function HistoryLakeSection() {
       );
     });
   }, [data, search, provFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, provFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredArchive.length / ARCHIVE_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedArchive = useMemo(() => {
+    const start = (safePage - 1) * ARCHIVE_PAGE_SIZE;
+    return filteredArchive.slice(start, start + ARCHIVE_PAGE_SIZE);
+  }, [filteredArchive, safePage]);
 
   if (loading) {
     return (
@@ -152,7 +217,12 @@ export default function HistoryLakeSection() {
             <p className="text-[11px] text-slate-400">{t.historyLakeSubtitle}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          {data.dateRange.earliest && data.dateRange.latest && (
+            <span className="rounded-lg border border-white/10 bg-black/35 px-2.5 py-1 text-slate-300" dir="ltr">
+              {data.dateRange.earliest.slice(0, 10)} → {data.dateRange.latest.slice(0, 10)}
+            </span>
+          )}
           <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-300">
             {data.totalIndexedSessions.toLocaleString()} {t.indexedSessions}
           </span>
@@ -201,36 +271,41 @@ export default function HistoryLakeSection() {
         </div>
       </section>
 
-      {/* Long-Term Trends (30/90/365d) */}
+      {/* Long-Term Trends (30/90/365d/All-Time) */}
       <section className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-sky-400" />
-            {t.quotaTrendTitle} ({trendDays}d)
+            {t.quotaTrendTitle} ({trendDays === "all" ? t.rangeAllTime : `${trendDays}d`})
+            {trendGroupedWeekly && (
+              <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-normal text-slate-300">
+                weekly
+              </span>
+            )}
           </h4>
           <div className="inline-flex rounded-xl border border-white/10 bg-black/50 p-0.5 text-[11px]">
-            {([30, 90, 365] as const).map((d) => (
+            {([30, 90, 365, "all"] as const).map((d) => (
               <button
-                key={d}
+                key={String(d)}
                 type="button"
                 onClick={() => setTrendDays(d)}
                 className={`pressable rounded-lg px-2 py-1 font-mono ${
                   trendDays === d ? "bg-white/15 text-white" : "text-slate-400 hover:text-white"
                 }`}
               >
-                {d}d
+                {d === "all" ? t.rangeAllTime : `${d}d`}
               </button>
             ))}
           </div>
         </div>
         <div className="flex items-end gap-[2px] h-28 overflow-x-auto" dir="ltr">
-          {trendData.slice(-90).map((r) => {
+          {trendData.map((r) => {
             const hPct = Math.max(4, Math.round(((r.costUsd || 0) / maxTrendCost) * 100));
             return (
               <div
-                key={r.date}
-                title={`${r.date}: ${formatUsd(r.costUsd)} · ${r.sessions} sessions`}
-                className="flex-1 min-w-[3px] rounded-t bg-gradient-to-t from-blue-600/80 to-sky-400/90"
+                key={r.key}
+                title={`${r.label}: ${formatUsd(r.costUsd)} · ${r.sessions} sessions`}
+                className="flex-1 min-w-[4px] rounded-t bg-gradient-to-t from-blue-600/80 to-sky-400/90"
                 style={{ height: `${hPct}%` }}
               />
             );
@@ -355,8 +430,8 @@ export default function HistoryLakeSection() {
           </div>
         </div>
 
-        <div className="space-y-1.5 max-h-80 overflow-y-auto pe-1">
-          {filteredArchive.slice(0, 80).map((item) => (
+        <div className="space-y-1.5 max-h-96 overflow-y-auto pe-1">
+          {pagedArchive.map((item) => (
             <div
               key={item.id}
               className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3 py-2 text-xs"
@@ -380,6 +455,37 @@ export default function HistoryLakeSection() {
             </div>
           ))}
         </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
+            <span className="font-mono text-[11px] text-slate-400 tabular-nums" dir="ltr">
+              {(safePage - 1) * ARCHIVE_PAGE_SIZE + 1}–{Math.min(safePage * ARCHIVE_PAGE_SIZE, filteredArchive.length)} / {filteredArchive.length}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="pressable inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-40"
+              >
+                <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+                {t.prevPage}
+              </button>
+              <span className="px-2 font-mono text-[11px] text-slate-300 tabular-nums">
+                {safePage}/{totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="pressable inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-40"
+              >
+                {t.nextPage}
+                <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

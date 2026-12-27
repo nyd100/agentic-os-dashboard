@@ -111,12 +111,15 @@ export async function POST(req: NextRequest) {
       earliest: typeof body.dateRange?.earliest === "string" ? body.dateRange.earliest : null,
       latest: typeof body.dateRange?.latest === "string" ? body.dateRange.latest : null,
     },
-    dailyRollups: body.dailyRollups.slice(-366),
+    ...(body.allTimeSummary && typeof body.allTimeSummary === "object"
+      ? { allTimeSummary: body.allTimeSummary }
+      : {}),
+    dailyRollups: body.dailyRollups.slice(-730),
     quotaTimeseries: Array.isArray(body.quotaTimeseries) ? body.quotaTimeseries.slice(-2200) : [],
     modelScorecard: Array.isArray(body.modelScorecard) ? body.modelScorecard.slice(0, 60) : [],
     projectRollups: Array.isArray(body.projectRollups) ? body.projectRollups.slice(0, 50) : [],
     fileHotspots: Array.isArray(body.fileHotspots) ? body.fileHotspots.slice(0, 30) : [],
-    recentArchive: Array.isArray(body.recentArchive) ? body.recentArchive.slice(0, 350) : [],
+    recentArchive: Array.isArray(body.recentArchive) ? body.recentArchive.slice(0, 1000) : [],
     ...(Array.isArray(body.spawnTrees) ? { spawnTrees: body.spawnTrees.slice(0, 20) } : {}),
   };
 

@@ -4,12 +4,16 @@ import React from "react";
 import {
   AlertTriangle,
   Bot,
+  CheckCircle2,
+  Circle,
   Clock,
   Cpu,
   DollarSign,
   FolderGit2,
   GitBranch,
   Layers,
+  ListTodo,
+  Loader2,
   MessageSquare,
   Network,
   Wrench,
@@ -187,6 +191,69 @@ export default function SessionInspector({
               </div>
             </div>
           )}
+
+          {/* Task / Todo Progress Panel */}
+          {session.todos && session.todos.length > 0 && (() => {
+            const total = session.todos.length;
+            const completed = session.todos.filter((td) => td.status === "completed").length;
+            const inProgress = session.todos.filter((td) => td.status === "in_progress").length;
+            const pending = total - completed - inProgress;
+            const donePct = Math.round((completed / total) * 100);
+            const progPct = Math.round((inProgress / total) * 100);
+            return (
+              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.03] p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-emerald-200 flex items-center gap-1.5">
+                    <ListTodo className="h-4 w-4 text-emerald-400" />
+                    {t.tasksProgress}
+                  </h3>
+                  <div className="flex items-center gap-2 font-mono text-[10px] tabular-nums">
+                    <span className="text-emerald-300">{completed}✓</span>
+                    {inProgress > 0 && <span className="text-sky-300">{inProgress}↻</span>}
+                    {pending > 0 && <span className="text-slate-400">{pending}○</span>}
+                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-white font-bold">
+                      {donePct}%
+                    </span>
+                  </div>
+                </div>
+                <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                  {donePct > 0 && (
+                    <div className="h-full bg-emerald-400 transition-all" style={{ width: `${donePct}%` }} />
+                  )}
+                  {progPct > 0 && (
+                    <div className="h-full bg-sky-400 transition-all" style={{ width: `${progPct}%` }} />
+                  )}
+                </div>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pe-1">
+                  {session.todos.map((td) => (
+                    <div
+                      key={td.id}
+                      className="flex items-start gap-2 rounded-lg border border-white/[0.05] bg-black/30 px-2.5 py-1.5 text-xs"
+                    >
+                      {td.status === "completed" ? (
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      ) : td.status === "in_progress" ? (
+                        <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400 animate-spin" />
+                      ) : (
+                        <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      )}
+                      <span
+                        className={`leading-relaxed break-words ${
+                          td.status === "completed"
+                            ? "text-slate-400 line-through"
+                            : td.status === "in_progress"
+                              ? "text-sky-100 font-medium"
+                              : "text-zinc-200"
+                        }`}
+                      >
+                        {td.content}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Subagent Hierarchy */}
           {session.subagents.length > 0 && (

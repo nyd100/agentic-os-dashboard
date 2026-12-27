@@ -1349,6 +1349,8 @@ function scanClaudeSessions(isClaudeRunning, sessionCache = null) {
       let hadRecentError = false;
       const toolMap = new Map();
       const timeline = [];
+      const todoTaskMap = new Map();
+      let latestTodos = [];
       const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, total: 0 };
 
       for (const line of lines) {
@@ -1404,6 +1406,34 @@ function scanClaudeSessions(isClaudeRunning, sessionCache = null) {
               if (block?.type === "tool_use" && block.name) {
                 toolCallsCount++;
                 toolMap.set(block.name, (toolMap.get(block.name) || 0) + 1);
+                if (block.name === "TodoWrite" && Array.isArray(block.input?.todos)) {
+                  latestTodos = block.input.todos
+                    .slice(0, 20)
+                    .map((td, idx) => ({
+                      id: String(td?.id || `t-${idx}`),
+                      content: sanitizeText(String(td?.content || ""), 100),
+                      status:
+                        td?.status === "completed" || td?.status === "in_progress"
+                          ? td.status
+                          : "pending",
+                    }))
+                    .filter((td) => td.content);
+                } else if (block.name === "TaskCreate" && block.input?.subject) {
+                  const tid = `tc-${todoTaskMap.size + 1}`;
+                  todoTaskMap.set(tid, {
+                    id: tid,
+                    content: sanitizeText(String(block.input.subject), 100),
+                    status: "pending",
+                  });
+                } else if (block.name === "TaskUpdate" && block.input?.taskId) {
+                  const existingTask = todoTaskMap.get(String(block.input.taskId));
+                  if (existingTask && block.input?.status) {
+                    existingTask.status =
+                      block.input.status === "completed" || block.input.status === "in_progress"
+                        ? block.input.status
+                        : "pending";
+                  }
+                }
                 const argHint =
                   block.input?.command ||
                   block.input?.file_path ||
@@ -1546,6 +1576,11 @@ function scanClaudeSessions(isClaudeRunning, sessionCache = null) {
         estimatedCostUsd: estimateCostUsd(model, tokens),
         subagents,
         timeline: trimTimelineForPayload(timeline, lane, c.mtimeMs),
+        ...(latestTodos.length > 0
+          ? { todos: latestTodos }
+          : todoTaskMap.size > 0
+            ? { todos: [...todoTaskMap.values()].slice(0, 20) }
+            : {}),
       };
       if (sessionCache) {
         sessionCache[cacheKey] = {
@@ -1636,6 +1671,7 @@ function scanCodexSessions(isCodexRunning, sessionCache = null) {
       let errorCount = 0;
       const toolMap = new Map();
       const timeline = [];
+      let latestTodos = [];
       let tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, total: 0 };
 
       for (const line of lines) {
@@ -1697,6 +1733,25 @@ function scanCodexSessions(isCodexRunning, sessionCache = null) {
             const toolName = p.name || "tool";
             toolCallsCount++;
             toolMap.set(toolName, (toolMap.get(toolName) || 0) + 1);
+            if (toolName === "update_plan") {
+              try {
+                const parsedArgs =
+                  typeof p.arguments === "string" ? JSON.parse(p.arguments) : p.arguments || p.input;
+                if (Array.isArray(parsedArgs?.plan)) {
+                  latestTodos = parsedArgs.plan
+                    .slice(0, 20)
+                    .map((step, idx) => ({
+                      id: `p-${idx}`,
+                      content: sanitizeText(String(step?.step || step?.content || ""), 100),
+                      status:
+                        step?.status === "completed" || step?.status === "in_progress"
+                          ? step.status
+                          : "pending",
+                    }))
+                    .filter((td) => td.content);
+                }
+              } catch {}
+            }
             timeline.push({
               at: ts,
               kind: "tool",
@@ -1745,6 +1800,7 @@ function scanCodexSessions(isCodexRunning, sessionCache = null) {
         estimatedCostUsd: estimateCostUsd(model || "codex", tokens),
         subagents: [],
         timeline: trimTimelineForPayload(timeline, lane, item.mtimeMs),
+        ...(latestTodos.length > 0 ? { todos: latestTodos } : {}),
       };
       if (sessionCache) {
         sessionCache[cacheKey] = { mtimeMs: item.mtimeMs, size: fSize, session: sessionObj };
@@ -2816,6 +2872,237 @@ function scanOpenCodeSessions() {
     }));
 }
 
+function safeListNames(dirPath, maxItems = 30) {
+  if (!fs.existsSync(dirPath)) return [];
+  try {
+    return fs
+      .readdirSync(dirPath, { withFileTypes: true })
+      .map((e) => e.name.replace(/\.(md|toml|json|yaml|yml)$/i, ""))
+      .filter((n) => n && !n.startsWith("."))
+      .slice(0, maxItems);
+  } catch {
+    return [];
+  }
+}
+
+function safeFileSizeKb(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return null;
+    return Math.round((fs.statSync(filePath).size / 1024) * 10) / 10;
+  } catch {
+    return null;
+  }
+}
+
+function collectConfigInventory(enabledProviders) {
+  const home = os.homedir();
+  const has = (id) => enabledProviders.includes(id);
+  const out = [];
+
+  if (has("claude")) {
+    const claudeDir = process.env.CLAUDE_CONFIG_DIR || path.join(home, ".claude");
+    const settingsPath = path.join(claudeDir, "settings.json");
+    let defaultModel = null;
+    let approvalMode = null;
+    let hookEvents = [];
+    let plugins = [];
+    if (fs.existsSync(settingsPath)) {
+      try {
+        const j = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+        if (typeof j.model === "string") defaultModel = j.model.slice(0, 80);
+        if (typeof j.permissions?.defaultMode === "string") approvalMode = j.permissions.defaultMode.slice(0, 40);
+        if (j.hooks && typeof j.hooks === "object") hookEvents = Object.keys(j.hooks).slice(0, 20);
+        if (j.enabledPlugins && typeof j.enabledPlugins === "object") {
+          plugins = Object.entries(j.enabledPlugins)
+            .filter(([, v]) => Boolean(v))
+            .map(([k]) => k.slice(0, 60))
+            .slice(0, 24);
+        }
+      } catch {}
+    }
+    const mcpServers = [];
+    const claudeJson = path.join(home, ".claude.json");
+    if (fs.existsSync(claudeJson)) {
+      try {
+        const j = JSON.parse(fs.readFileSync(claudeJson, "utf8"));
+        if (j.mcpServers && typeof j.mcpServers === "object") {
+          for (const k of Object.keys(j.mcpServers).slice(0, 24)) mcpServers.push(k);
+        }
+      } catch {}
+    }
+    const skills = safeListNames(path.join(claudeDir, "skills"), 40);
+    const agents = safeListNames(path.join(claudeDir, "agents"), 30);
+    const commands = safeListNames(path.join(claudeDir, "commands"), 30);
+    const rules = safeListNames(path.join(claudeDir, "rules"), 30);
+    const memoryFiles = [];
+    const cmSize = safeFileSizeKb(path.join(claudeDir, "CLAUDE.md"));
+    if (cmSize !== null) memoryFiles.push({ name: "CLAUDE.md", sizeKb: cmSize });
+
+    out.push({
+      provider: "claude",
+      installed: fs.existsSync(claudeDir),
+      configFile: fs.existsSync(settingsPath) ? "settings.json" : null,
+      defaultModel,
+      sandboxPolicy: null,
+      approvalMode,
+      reasoningEffort: null,
+      hooksCount: hookEvents.length,
+      hookEvents,
+      skillsCount: skills.length,
+      skills,
+      agentsCount: agents.length,
+      agents,
+      commandsCount: commands.length,
+      commands,
+      rulesCount: rules.length,
+      rules,
+      mcpServers,
+      plugins,
+      memoryFiles,
+    });
+  }
+
+  if (has("codex")) {
+    const codexCandidates = [
+      process.env.CODEX_HOME || path.join(home, ".codex"),
+      ...String(process.env.CODEX_EXTRA_DIRS || "").split(path.delimiter).map((s) => s.trim()).filter(Boolean),
+    ];
+    const codexDir = codexCandidates.find((d) => fs.existsSync(path.join(d, "config.toml"))) || codexCandidates[0];
+    const tomlPath = path.join(codexDir, "config.toml");
+    let defaultModel = null;
+    let sandboxPolicy = null;
+    let approvalMode = null;
+    let reasoningEffort = null;
+    const mcpServers = [];
+    if (fs.existsSync(tomlPath)) {
+      try {
+        const lines = fs.readFileSync(tomlPath, "utf8").split(/\r?\n/);
+        for (const raw of lines) {
+          const l = raw.trim();
+          const sec = l.match(/^\[mcp_servers\.([A-Za-z0-9_"-]+)\]/);
+          if (sec) mcpServers.push(sec[1].replace(/"/g, ""));
+          const m = l.match(/^model\s*=\s*"([^"]+)"/);
+          if (m && !defaultModel) defaultModel = m[1].slice(0, 80);
+          const r = l.match(/^model_reasoning_effort\s*=\s*"([^"]+)"/);
+          if (r && !reasoningEffort) reasoningEffort = r[1].slice(0, 40);
+          const s = l.match(/^(?:sandbox_mode|sandbox_policy)\s*=\s*"([^"]+)"/);
+          if (s && !sandboxPolicy) sandboxPolicy = s[1].slice(0, 40);
+          const a = l.match(/^approval_policy\s*=\s*"([^"]+)"/);
+          if (a && !approvalMode) approvalMode = a[1].slice(0, 40);
+        }
+      } catch {}
+    }
+    const skills = safeListNames(path.join(codexDir, "skills"), 40);
+    const agents = safeListNames(path.join(codexDir, "agents"), 30);
+    const rules = safeListNames(path.join(codexDir, "rules"), 30);
+    const memoryFiles = [];
+    const amSize = safeFileSizeKb(path.join(codexDir, "AGENTS.md"));
+    if (amSize !== null) memoryFiles.push({ name: "AGENTS.md", sizeKb: amSize });
+
+    out.push({
+      provider: "codex",
+      installed: fs.existsSync(codexDir),
+      configFile: fs.existsSync(tomlPath) ? "config.toml" : null,
+      defaultModel,
+      sandboxPolicy,
+      approvalMode,
+      reasoningEffort,
+      hooksCount: 0,
+      hookEvents: [],
+      skillsCount: skills.length,
+      skills,
+      agentsCount: agents.length,
+      agents,
+      commandsCount: 0,
+      commands: [],
+      rulesCount: rules.length,
+      rules,
+      mcpServers: mcpServers.slice(0, 24),
+      plugins: [],
+      memoryFiles,
+    });
+  }
+
+  if (has("antigravity")) {
+    const agyDir = path.join(home, ".gemini", "antigravity");
+    const skills = [
+      ...new Set([
+        ...safeListNames(path.join(home, ".agents", "skills"), 30),
+        ...safeListNames(path.join(agyDir, "builtin", "skills"), 30),
+      ]),
+    ].slice(0, 40);
+    const plugins = safeListNames(path.join(agyDir, "plugins"), 24);
+    out.push({
+      provider: "antigravity",
+      installed: fs.existsSync(agyDir),
+      configFile: null,
+      defaultModel: "gemini",
+      sandboxPolicy: null,
+      approvalMode: null,
+      reasoningEffort: null,
+      hooksCount: 0,
+      hookEvents: [],
+      skillsCount: skills.length,
+      skills,
+      agentsCount: 0,
+      agents: [],
+      commandsCount: 0,
+      commands: [],
+      rulesCount: 0,
+      rules: [],
+      mcpServers: [],
+      plugins,
+      memoryFiles: [],
+    });
+  }
+
+  if (has("cursor")) {
+    const cursorDir = path.join(home, ".cursor");
+    const hooksPath = path.join(cursorDir, "hooks.json");
+    let hookEvents = [];
+    if (fs.existsSync(hooksPath)) {
+      try {
+        const j = JSON.parse(fs.readFileSync(hooksPath, "utf8"));
+        if (j?.hooks && typeof j.hooks === "object") hookEvents = Object.keys(j.hooks).slice(0, 20);
+      } catch {}
+    }
+    const mcpServers = [];
+    const cursorMcp = path.join(cursorDir, "mcp.json");
+    if (fs.existsSync(cursorMcp)) {
+      try {
+        const j = JSON.parse(fs.readFileSync(cursorMcp, "utf8"));
+        if (j?.mcpServers && typeof j.mcpServers === "object") {
+          for (const k of Object.keys(j.mcpServers).slice(0, 24)) mcpServers.push(k);
+        }
+      } catch {}
+    }
+    out.push({
+      provider: "cursor",
+      installed: fs.existsSync(cursorDir),
+      configFile: fs.existsSync(hooksPath) ? "hooks.json" : null,
+      defaultModel: null,
+      sandboxPolicy: null,
+      approvalMode: null,
+      reasoningEffort: null,
+      hooksCount: hookEvents.length,
+      hookEvents,
+      skillsCount: 0,
+      skills: [],
+      agentsCount: 0,
+      agents: [],
+      commandsCount: 0,
+      commands: [],
+      rulesCount: 0,
+      rules: [],
+      mcpServers,
+      plugins: [],
+      memoryFiles: [],
+    });
+  }
+
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // MAIN COLLECTOR
 // ---------------------------------------------------------------------------
@@ -2896,6 +3183,12 @@ export async function collectAll(source = "local") {
   } catch {
     // non-fatal
   }
+  let configInventory = [];
+  try {
+    configInventory = collectConfigInventory(enabledProviders);
+  } catch {
+    // non-fatal
+  }
 
   return {
     version: 2,
@@ -2912,6 +3205,7 @@ export async function collectAll(source = "local") {
     missions,
     ledgerSummary,
     spawnTrees,
+    configInventory,
   };
 }
 

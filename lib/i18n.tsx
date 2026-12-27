@@ -356,6 +356,45 @@ export interface Dictionary {
   inboxShowHandled: (n: number) => string;
   inboxHideHandled: string;
   dismissAlert: string;
+
+  // v2.3: Activity Feed, Workflow Intelligence, Config Explorer, Todos, Cost Coverage, Sound
+  modeActivityFeed: string;
+  modeIntelligence: string;
+  activityFeedTitle: string;
+  activityFeedEmpty: string;
+  loadMoreEvents: string;
+  allProjects: string;
+  concurrencyTitle: string;
+  toolFlowTitle: string;
+  errorPropTitle: string;
+  complexityScatterTitle: string;
+  parallelPeak: string;
+  delegationRate: string;
+  avgSubagents: string;
+  noTransitionsYet: string;
+  subSystemTelemetry: string;
+  subConfigExplorer: string;
+  configReadOnlyNote: string;
+  hooksLabel: string;
+  skillsLabel: string;
+  agentsLabel: string;
+  commandsLabel: string;
+  rulesLabel: string;
+  memoryFilesLabel: string;
+  sandboxPolicyLabel: string;
+  approvalModeLabel: string;
+  tasksProgress: string;
+  costCoverageLabel: string;
+  costCoverageDesc: string;
+  rangeAllTime: string;
+  range365d: string;
+  range90d: string;
+  range30d: string;
+  allTimeHistoryBanner: string;
+  soundAlertsOn: string;
+  soundAlertsOff: string;
+  prevPage: string;
+  nextPage: string;
 }
 
 const EN: Dictionary = {
@@ -706,6 +745,44 @@ const EN: Dictionary = {
   inboxShowHandled: (n) => `Show handled (${n})`,
   inboxHideHandled: "Hide handled",
   dismissAlert: "Dismiss",
+
+  modeActivityFeed: "Activity Feed",
+  modeIntelligence: "Intelligence",
+  activityFeedTitle: "Global Cross-Provider Activity Feed",
+  activityFeedEmpty: "No events match your current filters.",
+  loadMoreEvents: "Load more events",
+  allProjects: "All projects",
+  concurrencyTitle: "Parallel Concurrency Timeline (Gantt)",
+  toolFlowTitle: "Tool → Tool Execution Flow",
+  errorPropTitle: "Error Propagation Map",
+  complexityScatterTitle: "Session Complexity Scatter (Turns vs. Cost)",
+  parallelPeak: "Parallel Peak",
+  delegationRate: "Delegation Rate",
+  avgSubagents: "Avg Subagents",
+  noTransitionsYet: "Not enough consecutive tool calls yet.",
+  subSystemTelemetry: "Telemetry & Processes",
+  subConfigExplorer: "Config Explorer",
+  configReadOnlyNote: "Read-only & secret-redacted inventory — env vars, API keys, and tokens are never read or uploaded.",
+  hooksLabel: "Hooks",
+  skillsLabel: "Skills",
+  agentsLabel: "Agents",
+  commandsLabel: "Commands",
+  rulesLabel: "Rules",
+  memoryFilesLabel: "Memory / Instructions",
+  sandboxPolicyLabel: "Sandbox Policy",
+  approvalModeLabel: "Approval Mode",
+  tasksProgress: "Task / Todo Progress",
+  costCoverageLabel: "API-Equivalent Estimate",
+  costCoverageDesc: "Token costs are API-equivalent estimates computed from model rates for comparison — not your flat subscription invoice.",
+  rangeAllTime: "All-Time",
+  range365d: "365d",
+  range90d: "90d",
+  range30d: "30d",
+  allTimeHistoryBanner: "Showing aggregated totals from your Local History Lake",
+  soundAlertsOn: "Sound alerts on (click to mute)",
+  soundAlertsOff: "Sound alerts muted (click to enable)",
+  prevPage: "Prev",
+  nextPage: "Next",
 };
 
 const HE: Dictionary = {
@@ -1053,6 +1130,44 @@ const HE: Dictionary = {
   inboxShowHandled: (n) => `הצג שטופלו (${n})`,
   inboxHideHandled: "הסתר שטופלו",
   dismissAlert: "הסתר התראה",
+
+  modeActivityFeed: "פיד פעילות",
+  modeIntelligence: "אינטליגנציה",
+  activityFeedTitle: "פיד פעילות גלובלי חוצה־סוכנים",
+  activityFeedEmpty: "אין אירועים שתואמים לסינון הנוכחי.",
+  loadMoreEvents: "טען עוד אירועים",
+  allProjects: "כל הפרויקטים",
+  concurrencyTitle: "ציר זמן מקביליות (Gantt)",
+  toolFlowTitle: "זרימת כלים (Tool → Tool)",
+  errorPropTitle: "מפת הפצת שגיאות",
+  complexityScatterTitle: "פיזור מורכבות סשנים (תורות מול עלות)",
+  parallelPeak: "שיא מקביליות",
+  delegationRate: "אחוז האצלה",
+  avgSubagents: "ממוצע תת־סוכנים",
+  noTransitionsYet: "אין עדיין מספיק קריאות כלים רצופות.",
+  subSystemTelemetry: "טלמטריה ותהליכים",
+  subConfigExplorer: "סייר הגדרות",
+  configReadOnlyNote: "תצוגה לקריאה בלבד ומסוננת סודות — משתני סביבה, מפתחות API וטוקנים לעולם לא נקראים או מועלים.",
+  hooksLabel: "Hooks",
+  skillsLabel: "Skills",
+  agentsLabel: "סוכנים",
+  commandsLabel: "פקודות",
+  rulesLabel: "חוקים",
+  memoryFilesLabel: "קובצי זיכרון / הוראות",
+  sandboxPolicyLabel: "מדיניות Sandbox",
+  approvalModeLabel: "מצב אישורים",
+  tasksProgress: "התקדמות משימות (Todos)",
+  costCoverageLabel: "הערכה שוות־ערך ל־API",
+  costCoverageDesc: "העלויות הן הערכה שוות־ערך לפי תעריפי API לצורכי השוואה — לא החיוב בפועל של המנוי הקבוע שלך.",
+  rangeAllTime: "כל הזמנים",
+  range365d: "365 יום",
+  range90d: "90 יום",
+  range30d: "30 יום",
+  allTimeHistoryBanner: "מציג סיכום מצטבר מלא מאגם ההיסטוריה המקומית",
+  soundAlertsOn: "התראות קוליות פעילות (לחץ להשתקה)",
+  soundAlertsOff: "התראות קוליות מושתקות (לחץ להפעלה)",
+  prevPage: "הקודם",
+  nextPage: "הבא",
 };
 
 const DICTS: Record<Locale, Dictionary> = { en: EN, he: HE };
