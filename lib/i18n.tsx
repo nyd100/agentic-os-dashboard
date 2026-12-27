@@ -349,6 +349,13 @@ export interface Dictionary {
   archiveSearchPlaceholder: string;
   editsCount: (n: number) => string;
   quotaTrendTitle: string;
+  inboxNewBadge: string;
+  inboxReadBadge: string;
+  inboxMarkHandled: string;
+  inboxMarkAllHandled: string;
+  inboxShowHandled: (n: number) => string;
+  inboxHideHandled: string;
+  dismissAlert: string;
 }
 
 const EN: Dictionary = {
@@ -692,6 +699,13 @@ const EN: Dictionary = {
   archiveSearchPlaceholder: "Search across historical sessions, projects, models...",
   editsCount: (n) => `${n} edits`,
   quotaTrendTitle: "90-Day Quota Saturation Trend",
+  inboxNewBadge: "New",
+  inboxReadBadge: "Read",
+  inboxMarkHandled: "Handled",
+  inboxMarkAllHandled: "Mark all handled",
+  inboxShowHandled: (n) => `Show handled (${n})`,
+  inboxHideHandled: "Hide handled",
+  dismissAlert: "Dismiss",
 };
 
 const HE: Dictionary = {
@@ -1032,6 +1046,13 @@ const HE: Dictionary = {
   archiveSearchPlaceholder: "חפש לפי סשן, פרויקט או מודל...",
   editsCount: (n) => `${n} עריכות`,
   quotaTrendTitle: "מגמת עומס מכסות (90 יום)",
+  inboxNewBadge: "חדש",
+  inboxReadBadge: "נקרא",
+  inboxMarkHandled: "טופל",
+  inboxMarkAllHandled: "סמן הכל כטופל",
+  inboxShowHandled: (n) => `הצג שטופלו (${n})`,
+  inboxHideHandled: "הסתר שטופלו",
+  dismissAlert: "הסתר התראה",
 };
 
 const DICTS: Record<Locale, Dictionary> = { en: EN, he: HE };

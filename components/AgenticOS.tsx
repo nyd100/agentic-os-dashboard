@@ -36,6 +36,7 @@ import {
   ShieldCheck,
   Sun,
   Wrench,
+  X,
 } from "lucide-react";
 import { ALL_PROVIDERS } from "@/lib/config";
 import { formatCountdown, formatDuration, formatRelativeAgo, useI18n } from "@/lib/i18n";
@@ -294,6 +295,24 @@ export default function AgenticOS() {
   const [orchestratorSubTab, setOrchestratorSubTab] = useState<"missions" | "architecture">("missions");
   const [flowSelection, setFlowSelection] = useState<{ kind: "session" | "mission" | "tree"; id: string } | null>(null);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [seenAttentionMap, setSeenAttentionMap] = useState<Record<string, string>>({});
+  const [dismissedAttentionMap, setDismissedAttentionMap] = useState<Record<string, string>>({});
+  const [dismissedFleetAlerts, setDismissedFleetAlerts] = useState<Record<string, string>>({});
+  const [recentlyUnreadIds, setRecentlyUnreadIds] = useState<Set<string>>(() => new Set());
+  const [showDismissedInbox, setShowDismissedInbox] = useState(false);
+
+  useEffect(() => {
+    try {
+      const seenRaw = window.localStorage.getItem("agentic-os-seen-attention");
+      if (seenRaw) setSeenAttentionMap(JSON.parse(seenRaw));
+      const disRaw = window.localStorage.getItem("agentic-os-dismissed-attention");
+      if (disRaw) setDismissedAttentionMap(JSON.parse(disRaw));
+      const fleetRaw = window.localStorage.getItem("agentic-os-dismissed-fleet-alerts");
+      if (fleetRaw) setDismissedFleetAlerts(JSON.parse(fleetRaw));
+    } catch {
+      // ignore corrupted localStorage
+    }
+  }, []);
   const [kanbanInitialLane, setKanbanInitialLane] = useState<SessionLane | "all">("all");
   const [displayMode, setDisplayMode] = useState<DisplayMode>("used");
   const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
@@ -678,6 +697,115 @@ export default function AgenticOS() {
     });
   }, [snapshot, t]);
 
+  const isItemDismissed = useCallback(
+    (item: { id: string; at: string }) => {
+      const ts = dismissedAttentionMap[item.id];
+      return Boolean(ts && ts >= item.at);
+    },
+    [dismissedAttentionMap]
+  );
+
+  const isItemUnread = useCallback(
+    (item: { id: string; at: string }) => {
+      if (isItemDismissed(item)) return false;
+      const seenTs = seenAttentionMap[item.id];
+      return !seenTs || seenTs < item.at;
+    },
+    [isItemDismissed, seenAttentionMap]
+  );
+
+  const activeAttentionItems = useMemo(
+    () => attentionItems.filter((item) => !isItemDismissed(item)),
+    [attentionItems, isItemDismissed]
+  );
+
+  const dismissedAttentionCount = attentionItems.length - activeAttentionItems.length;
+
+  const unreadAttentionCount = useMemo(
+    () => activeAttentionItems.filter(isItemUnread).length,
+    [activeAttentionItems, isItemUnread]
+  );
+
+  const displayedInboxItems = showDismissedInbox ? attentionItems : activeAttentionItems;
+
+  const persistMap = (key: string, next: Record<string, string>) => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // ignore quota errors
+    }
+  };
+
+  const openInbox = useCallback(() => {
+    const unreadSet = new Set<string>();
+    const nextSeen = { ...seenAttentionMap };
+    for (const item of activeAttentionItems) {
+      if (isItemUnread(item)) unreadSet.add(item.id);
+      nextSeen[item.id] = item.at;
+    }
+    setRecentlyUnreadIds(unreadSet);
+    setSeenAttentionMap(nextSeen);
+    persistMap("agentic-os-seen-attention", nextSeen);
+    setInboxOpen(true);
+  }, [activeAttentionItems, isItemUnread, seenAttentionMap]);
+
+  const markSessionSeen = useCallback(
+    (session: AgentSession) => {
+      const nextSeen = {
+        ...seenAttentionMap,
+        [`att-s-${session.id}`]: session.lastActivityAt,
+        [`att-w-${session.id}`]: session.lastActivityAt,
+      };
+      setSeenAttentionMap(nextSeen);
+      persistMap("agentic-os-seen-attention", nextSeen);
+      setSelectedSession(session);
+    },
+    [seenAttentionMap]
+  );
+
+  const dismissAttentionItem = useCallback(
+    (item: { id: string; at: string }) => {
+      const nextSeen = { ...seenAttentionMap, [item.id]: item.at };
+      const nextDismissed = { ...dismissedAttentionMap, [item.id]: item.at };
+      setSeenAttentionMap(nextSeen);
+      setDismissedAttentionMap(nextDismissed);
+      persistMap("agentic-os-seen-attention", nextSeen);
+      persistMap("agentic-os-dismissed-attention", nextDismissed);
+    },
+    [seenAttentionMap, dismissedAttentionMap]
+  );
+
+  const dismissAllAttentionItems = useCallback(() => {
+    const nextSeen = { ...seenAttentionMap };
+    const nextDismissed = { ...dismissedAttentionMap };
+    for (const item of activeAttentionItems) {
+      nextSeen[item.id] = item.at;
+      nextDismissed[item.id] = item.at;
+    }
+    setSeenAttentionMap(nextSeen);
+    setDismissedAttentionMap(nextDismissed);
+    persistMap("agentic-os-seen-attention", nextSeen);
+    persistMap("agentic-os-dismissed-attention", nextDismissed);
+  }, [activeAttentionItems, seenAttentionMap, dismissedAttentionMap]);
+
+  const dismissFleetAlert = useCallback(
+    (alert: { id: string; text: string }) => {
+      const next = { ...dismissedFleetAlerts, [alert.id]: alert.text };
+      setDismissedFleetAlerts(next);
+      persistMap("agentic-os-dismissed-fleet-alerts", next);
+    },
+    [dismissedFleetAlerts]
+  );
+
+  const visibleFleetAlerts = useMemo(() => {
+    if (!overviewMetrics) return [];
+    return overviewMetrics.alerts.filter((al) => {
+      if (dismissedFleetAlerts[al.id] === al.text) return false;
+      if (al.id === "attention-sessions" && unreadAttentionCount === 0) return false;
+      return true;
+    });
+  }, [overviewMetrics, dismissedFleetAlerts, unreadAttentionCount]);
+
   const stale = snapshot?.updatedAt
     ? (nowMs - new Date(snapshot.updatedAt).getTime()) / 60_000 > 25
     : false;
@@ -934,19 +1062,19 @@ export default function AgenticOS() {
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setInboxOpen(true)}
+                  onClick={openInbox}
                   aria-label={t.waitingForYou}
                   title={t.waitingForYou}
                   className={`pressable relative inline-flex items-center justify-center rounded-xl border p-1.5 ${
-                    attentionItems.length > 0
+                    unreadAttentionCount > 0
                       ? "border-amber-500/45 bg-amber-500/15 text-amber-300"
                       : "border-white/10 bg-white/5 text-slate-300"
                   }`}
                 >
                   <Inbox className="h-3.5 w-3.5" />
-                  {attentionItems.length > 0 && (
+                  {unreadAttentionCount > 0 && (
                     <span className="absolute -top-1 -end-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums">
-                      {attentionItems.length}
+                      {unreadAttentionCount}
                     </span>
                   )}
                 </button>
@@ -983,20 +1111,20 @@ export default function AgenticOS() {
               {/* Attention Inbox Button */}
               <button
                 type="button"
-                onClick={() => setInboxOpen(true)}
+                onClick={openInbox}
                 aria-label={t.waitingForYou}
                 title={t.waitingForYou}
                 className={`pressable relative inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${
-                  attentionItems.length > 0
+                  unreadAttentionCount > 0
                     ? "border-amber-500/45 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
                     : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
                 }`}
               >
                 <Inbox className="h-3.5 w-3.5" />
                 <span className="hidden xl:inline">{t.waitingForYou}</span>
-                {attentionItems.length > 0 && (
+                {unreadAttentionCount > 0 && (
                   <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none tabular-nums animate-pulse">
-                    {attentionItems.length}
+                    {unreadAttentionCount}
                   </span>
                 )}
               </button>
@@ -1219,9 +1347,9 @@ export default function AgenticOS() {
               {tab === "overview" && (
                 <div className="space-y-5 sm:space-y-6">
                   {/* Smart Fleet Alerts Banner (zero noise when healthy) */}
-                  {overviewMetrics && overviewMetrics.alerts.length > 0 && (
+                  {visibleFleetAlerts.length > 0 && (
                     <div className="space-y-2">
-                      {overviewMetrics.alerts.map((al) => (
+                      {visibleFleetAlerts.map((al) => (
                         <div
                           key={al.id}
                           className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${
@@ -1238,19 +1366,30 @@ export default function AgenticOS() {
                             />
                             <span className="font-medium">{al.text}</span>
                           </div>
-                          {al.actionLabel && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {al.actionLabel && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setKanbanInitialLane("needs_attention");
+                                  setWorkflowMode("kanban");
+                                  setTab("workflows");
+                                }}
+                                className="pressable shrink-0 rounded-lg border border-white/15 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-black/50"
+                              >
+                                {al.actionLabel}
+                              </button>
+                            )}
                             <button
                               type="button"
-                              onClick={() => {
-                                setKanbanInitialLane("needs_attention");
-                                setWorkflowMode("kanban");
-                                setTab("workflows");
-                              }}
-                              className="pressable shrink-0 rounded-lg border border-white/15 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-black/50"
+                              onClick={() => dismissFleetAlert(al)}
+                              aria-label={t.dismissAlert}
+                              title={t.dismissAlert}
+                              className="pressable rounded-lg p-1 text-slate-300 hover:bg-black/30 hover:text-white"
                             >
-                              {al.actionLabel}
+                              <X className="h-3.5 w-3.5" />
                             </button>
-                          )}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1517,7 +1656,7 @@ export default function AgenticOS() {
                             <button
                               key={s.id}
                               type="button"
-                              onClick={() => setSelectedSession(s)}
+                              onClick={() => markSessionSeen(s)}
                               className="pressable flex w-full items-center justify-between gap-2.5 py-2.5 px-1 text-start hover:bg-white/[0.03] rounded-lg"
                             >
                               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -1658,7 +1797,7 @@ export default function AgenticOS() {
                       sessions={snapshot.sessions}
                       nowMs={nowMs}
                       initialProjectName={selectedProjectJump}
-                      onSelectSession={setSelectedSession}
+                      onSelectSession={markSessionSeen}
                     />
                   )}
                 </div>
@@ -1670,7 +1809,7 @@ export default function AgenticOS() {
                     sessions={filteredSessions}
                     nowMs={nowMs}
                     initialLane={kanbanInitialLane}
-                    onSelectSession={setSelectedSession}
+                    onSelectSession={markSessionSeen}
                   />
                 ) : workflowMode === "flow" ? (
                   <FlowTraceView
@@ -1683,7 +1822,7 @@ export default function AgenticOS() {
                   <SessionsTreeView
                     sessions={filteredSessions}
                     nowMs={nowMs}
-                    onSelectSession={setSelectedSession}
+                    onSelectSession={markSessionSeen}
                   />
                 ))}
 
@@ -1692,7 +1831,7 @@ export default function AgenticOS() {
                   analytics={snapshot.analytics}
                   sessions={snapshot.sessions}
                   enabledProviders={enabledProviders}
-                  onSelectSession={setSelectedSession}
+                  onSelectSession={markSessionSeen}
                 />
               )}
 
@@ -1747,10 +1886,16 @@ export default function AgenticOS() {
       {/* Attention Inbox Drawer */}
       <AttentionInbox
         open={inboxOpen}
-        items={attentionItems}
+        items={displayedInboxItems}
+        recentlyUnreadIds={recentlyUnreadIds}
+        dismissedCount={dismissedAttentionCount}
+        showDismissed={showDismissedInbox}
+        onToggleShowDismissed={() => setShowDismissedInbox((v) => !v)}
+        onDismissItem={dismissAttentionItem}
+        onDismissAll={dismissAllAttentionItems}
         nowMs={nowMs}
         onClose={() => setInboxOpen(false)}
-        onInspectSession={(s) => setSelectedSession(s)}
+        onInspectSession={markSessionSeen}
         onOpenFlowForSession={(sessionId) => {
           setFlowSelection({ kind: "session", id: sessionId });
           setWorkflowMode("flow");
@@ -1779,7 +1924,7 @@ export default function AgenticOS() {
           setOrchestratorSubTab("architecture");
           setTab("orchestrator");
         }}
-        onSelectSession={(s) => setSelectedSession(s)}
+        onSelectSession={markSessionSeen}
       />
     </div>
   );
