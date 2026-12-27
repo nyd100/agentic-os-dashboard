@@ -467,6 +467,13 @@ export interface AuthUser {
   picture?: string | null;
 }
 
+export interface AttentionAckState {
+  updatedAt: string;
+  seen: Record<string, string>;
+  dismissed: Record<string, string>;
+  dismissedFleet: Record<string, string>;
+}
+
 export interface UsageApiResponse {
   snapshot: UsageSnapshot | null;
   mode: "vercel" | "local";

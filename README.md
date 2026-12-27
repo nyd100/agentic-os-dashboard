@@ -307,6 +307,12 @@ Replace `"REPLACE_WITH_YOUR_APK_SHA256_FINGERPRINT"` in `public/.well-known/asse
 
 ---
 
+## What's New in v2.1.0
+
+- **Cross-Device Alert Ack Sync (`/api/attention-ack`)** — reading or marking alerts handled on the web dashboard syncs securely to Private Blob and updates `/api/widget`'s `attentionCount` (with composite `ETag`), clearing the Android widget badge automatically **without rebuilding the APK**.
+- **One-Line Auto-Installer & Express Mode** — `install.ps1` (Windows) and `install.sh` (macOS/Linux), 2-path setup menu (30s Quick Local vs. Full Cloud with `npx vercel` fallback, auto URL detection, auto-copy OAuth Redirect URI, browser auto-open), plus zero-question `npm run setup -- --express`.
+- **Setup & Health Doctor (`npm run doctor`)** — checks Node.js, detected AI tools, `.env.local` keys (zero secrets printed), Vercel link, background sync schedule, and local caches.
+
 ## What's New in v2.0.0
 
 - **Custom Tri-Node Orchestration Core Logo** — bespoke geometric brand mark across web UI, login screen, PWA icons (`192`/`512`), and Android launcher vector drawable.

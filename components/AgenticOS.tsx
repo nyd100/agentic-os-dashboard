@@ -302,16 +302,56 @@ export default function AgenticOS() {
   const [showDismissedInbox, setShowDismissedInbox] = useState(false);
 
   useEffect(() => {
+    let localSeen: Record<string, string> = {};
+    let localDismissed: Record<string, string> = {};
+    let localFleet: Record<string, string> = {};
     try {
       const seenRaw = window.localStorage.getItem("agentic-os-seen-attention");
-      if (seenRaw) setSeenAttentionMap(JSON.parse(seenRaw));
+      if (seenRaw) localSeen = JSON.parse(seenRaw);
       const disRaw = window.localStorage.getItem("agentic-os-dismissed-attention");
-      if (disRaw) setDismissedAttentionMap(JSON.parse(disRaw));
+      if (disRaw) localDismissed = JSON.parse(disRaw);
       const fleetRaw = window.localStorage.getItem("agentic-os-dismissed-fleet-alerts");
-      if (fleetRaw) setDismissedFleetAlerts(JSON.parse(fleetRaw));
+      if (fleetRaw) localFleet = JSON.parse(fleetRaw);
     } catch {
       // ignore corrupted localStorage
     }
+    if (Object.keys(localSeen).length > 0) setSeenAttentionMap(localSeen);
+    if (Object.keys(localDismissed).length > 0) setDismissedAttentionMap(localDismissed);
+    if (Object.keys(localFleet).length > 0) setDismissedFleetAlerts(localFleet);
+
+    // Sync cross-device read/handled state from server (non-fatal)
+    let cancelled = false;
+    fetch("/api/attention-ack", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.ack) return;
+        const mergeMax = (a: Record<string, string>, b: Record<string, string>) => {
+          const out = { ...a };
+          for (const [k, v] of Object.entries(b || {})) {
+            if (!out[k] || v >= out[k]) out[k] = v;
+          }
+          return out;
+        };
+        const mergedSeen = mergeMax(localSeen, json.ack.seen || {});
+        const mergedDismissed = mergeMax(localDismissed, json.ack.dismissed || {});
+        const mergedFleet = { ...localFleet, ...(json.ack.dismissedFleet || {}) };
+        setSeenAttentionMap(mergedSeen);
+        setDismissedAttentionMap(mergedDismissed);
+        setDismissedFleetAlerts(mergedFleet);
+        try {
+          window.localStorage.setItem("agentic-os-seen-attention", JSON.stringify(mergedSeen));
+          window.localStorage.setItem("agentic-os-dismissed-attention", JSON.stringify(mergedDismissed));
+          window.localStorage.setItem("agentic-os-dismissed-fleet-alerts", JSON.stringify(mergedFleet));
+        } catch {
+          // ignore
+        }
+      })
+      .catch(() => {
+        // non-fatal
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
   const [kanbanInitialLane, setKanbanInitialLane] = useState<SessionLane | "all">("all");
   const [displayMode, setDisplayMode] = useState<DisplayMode>("used");
@@ -736,65 +776,98 @@ export default function AgenticOS() {
     }
   };
 
+  const syncAckToServer = useCallback(
+    (payload: {
+      seen?: Record<string, string>;
+      dismissed?: Record<string, string>;
+      dismissedFleet?: Record<string, string>;
+    }) => {
+      fetch("/api/attention-ack", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      }).catch(() => {
+        // non-fatal: local state already updated
+      });
+    },
+    []
+  );
+
   const openInbox = useCallback(() => {
     const unreadSet = new Set<string>();
     const nextSeen = { ...seenAttentionMap };
+    const deltaSeen: Record<string, string> = {};
     for (const item of activeAttentionItems) {
       if (isItemUnread(item)) unreadSet.add(item.id);
       nextSeen[item.id] = item.at;
+      deltaSeen[item.id] = item.at;
     }
     setRecentlyUnreadIds(unreadSet);
     setSeenAttentionMap(nextSeen);
     persistMap("agentic-os-seen-attention", nextSeen);
+    if (Object.keys(deltaSeen).length > 0) {
+      syncAckToServer({ seen: deltaSeen });
+    }
     setInboxOpen(true);
-  }, [activeAttentionItems, isItemUnread, seenAttentionMap]);
+  }, [activeAttentionItems, isItemUnread, seenAttentionMap, syncAckToServer]);
 
   const markSessionSeen = useCallback(
     (session: AgentSession) => {
-      const nextSeen = {
-        ...seenAttentionMap,
+      const deltaSeen = {
         [`att-s-${session.id}`]: session.lastActivityAt,
         [`att-w-${session.id}`]: session.lastActivityAt,
       };
+      const nextSeen = { ...seenAttentionMap, ...deltaSeen };
       setSeenAttentionMap(nextSeen);
       persistMap("agentic-os-seen-attention", nextSeen);
+      syncAckToServer({ seen: deltaSeen });
       setSelectedSession(session);
     },
-    [seenAttentionMap]
+    [seenAttentionMap, syncAckToServer]
   );
 
   const dismissAttentionItem = useCallback(
     (item: { id: string; at: string }) => {
-      const nextSeen = { ...seenAttentionMap, [item.id]: item.at };
-      const nextDismissed = { ...dismissedAttentionMap, [item.id]: item.at };
+      const delta = { [item.id]: item.at };
+      const nextSeen = { ...seenAttentionMap, ...delta };
+      const nextDismissed = { ...dismissedAttentionMap, ...delta };
       setSeenAttentionMap(nextSeen);
       setDismissedAttentionMap(nextDismissed);
       persistMap("agentic-os-seen-attention", nextSeen);
       persistMap("agentic-os-dismissed-attention", nextDismissed);
+      syncAckToServer({ seen: delta, dismissed: delta });
     },
-    [seenAttentionMap, dismissedAttentionMap]
+    [seenAttentionMap, dismissedAttentionMap, syncAckToServer]
   );
 
   const dismissAllAttentionItems = useCallback(() => {
     const nextSeen = { ...seenAttentionMap };
     const nextDismissed = { ...dismissedAttentionMap };
+    const delta: Record<string, string> = {};
     for (const item of activeAttentionItems) {
       nextSeen[item.id] = item.at;
       nextDismissed[item.id] = item.at;
+      delta[item.id] = item.at;
     }
     setSeenAttentionMap(nextSeen);
     setDismissedAttentionMap(nextDismissed);
     persistMap("agentic-os-seen-attention", nextSeen);
     persistMap("agentic-os-dismissed-attention", nextDismissed);
-  }, [activeAttentionItems, seenAttentionMap, dismissedAttentionMap]);
+    if (Object.keys(delta).length > 0) {
+      syncAckToServer({ seen: delta, dismissed: delta });
+    }
+  }, [activeAttentionItems, seenAttentionMap, dismissedAttentionMap, syncAckToServer]);
 
   const dismissFleetAlert = useCallback(
     (alert: { id: string; text: string }) => {
-      const next = { ...dismissedFleetAlerts, [alert.id]: alert.text };
+      const deltaFleet = { [alert.id]: alert.text };
+      const next = { ...dismissedFleetAlerts, ...deltaFleet };
       setDismissedFleetAlerts(next);
       persistMap("agentic-os-dismissed-fleet-alerts", next);
+      syncAckToServer({ dismissedFleet: deltaFleet });
     },
-    [dismissedFleetAlerts]
+    [dismissedFleetAlerts, syncAckToServer]
   );
 
   const visibleFleetAlerts = useMemo(() => {

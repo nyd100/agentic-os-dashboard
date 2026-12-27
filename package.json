@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "setup": "node scripts/setup.mjs",
+    "doctor": "node scripts/doctor.mjs",
     "dev": "next dev -H 127.0.0.1 -p 3737",
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 3737",

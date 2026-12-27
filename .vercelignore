@@ -6,6 +6,7 @@ agentic-os.config.json
 .claude-quota-cache.json
 .session-parse-cache.json
 .history-cache.json
+.attention-ack.json
 .alert-state.json
 .agentic-worktrees/
 sync.log

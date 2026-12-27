@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 /**
- * 5-Phase Guided End-to-End Installer for Agentic OS Dashboard.
+ * Streamlined End-to-End Auto-Installer for Agentic OS Dashboard.
  *
- * Interactive (recommended):
+ * Interactive (2-path menu: 30s Quick Local OR Full Cloud Setup):
  *   npm run setup
+ *
+ * Zero-question Express Local Setup:
+ *   npm run setup -- --express
  *
  * Non-interactive (CI / automation):
  *   node scripts/setup.mjs --non-interactive \
  *     --name "My AI OS" \
  *     --locale en \
- *     --providers claude,codex,cursor \
+ *     --providers detected \
  *     --email you@example.com \
  *     --url https://my-app.vercel.app \
  *     --interval 15
- *
- * Help:
- *   node scripts/setup.mjs --help
  */
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -33,10 +33,10 @@ const configPath = path.join(projectRoot, "agentic-os.config.json");
 const assetLinksPath = path.join(projectRoot, "public", ".well-known", "assetlinks.json");
 
 const PROVIDER_CATALOG = [
-  { id: "claude", label: "Claude Code (Anthropic)", desc: "5h & weekly OAuth usage + JSONL sessions + subagents" },
+  { id: "claude", label: "Claude Code (Anthropic)", desc: "5h & weekly OAuth usage + JSONL sessions" },
   { id: "codex", label: "OpenAI Codex (GPT)", desc: "5h & weekly app-server RPC + sessions" },
   { id: "antigravity", label: "Google Antigravity (Gemini)", desc: "agy CLI usage + AI credits + brain sessions" },
-  { id: "cursor", label: "Cursor IDE", desc: "Monthly request quota (state.vscdb or CURSOR_SESSION_TOKEN)" },
+  { id: "cursor", label: "Cursor IDE", desc: "Monthly request quota (state.vscdb or token)" },
   { id: "gemini-cli", label: "Gemini CLI (optional)", desc: "Local Gemini CLI session tracking" },
   { id: "opencode", label: "OpenCode (optional)", desc: "Local OpenCode session tracking" },
 ];
@@ -46,18 +46,20 @@ const SHA256_FP_RE = /^([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}$/;
 
 function printHelp() {
   console.log(`
-Agentic OS Dashboard — Guided End-to-End Installer
+Agentic OS Dashboard — Guided & Express Installer
 
 Usage:
-  npm run setup                         Interactive 5-phase guided setup
+  npm run setup                         Interactive menu (30s Local OR Full Cloud)
+  npm run setup -- --express            Zero-question local setup & initial scan
   node scripts/setup.mjs --help         Show this help text
 
 Non-interactive flags:
   --non-interactive                     Skip prompts and use CLI flags
+  --express                             Auto-detect providers, generate secrets, scan locally
   --name "<title>"                      Dashboard title (default: "Agentic OS")
   --locale <en|he>                      Default UI language (default: "en")
-  --providers <list|all|detected>       Comma-separated: claude,codex,antigravity,cursor
-  --email <email[,email2]>              Allowed Google email(s) (REQUIRED in non-interactive)
+  --providers <list|all|detected>       Comma-separated list, "detected", or "all"
+  --email <email[,email2]>              Allowed Google email(s) (required for cloud deploy)
   --url <https://your-app.vercel.app>   Deployed Vercel URL (optional)
   --interval <minutes>                  Sync interval in minutes (default: 15, range: 5-120)
   --cursor-token <cookie>               Optional WorkosCursorSessionToken for Cursor IDE
@@ -70,6 +72,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === "--help" || a === "-h") args.help = true;
     else if (a === "--non-interactive") args.nonInteractive = true;
+    else if (a === "--express") args.express = true;
     else if (a.startsWith("--") && a.includes("=")) {
       const idx = a.indexOf("=");
       args[a.slice(2, idx)] = a.slice(idx + 1);
@@ -110,30 +113,69 @@ function writeEnvMap(map) {
 
 function commandExists(cmd) {
   try {
-    const res = spawnSync(cmd, ["--version"], {
+    const tool = process.platform === "win32" ? "where.exe" : "which";
+    const res = spawnSync(tool, [cmd], {
       stdio: "ignore",
       windowsHide: true,
-      timeout: 5000,
+      timeout: 3500,
     });
-    if (res.status === 0) return true;
-  } catch {}
-  if (process.platform === "win32") {
-    try {
-      const res = spawnSync("where.exe", [cmd], {
-        stdio: "ignore",
-        windowsHide: true,
-        timeout: 4000,
-      });
-      return res.status === 0;
-    } catch {}
-  } else {
-    try {
-      const res = spawnSync("which", [cmd], {
-        stdio: "ignore",
-        timeout: 4000,
-      });
-      return res.status === 0;
-    } catch {}
+    return res.status === 0;
+  } catch {
+    return false;
+  }
+}
+
+function getGitEmail() {
+  try {
+    const res = spawnSync("git", ["config", "user.email"], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 2500,
+    });
+    const email = (res.stdout || "").trim();
+    if (EMAIL_RE.test(email) && !email.includes("users.noreply.github.com")) {
+      return email;
+    }
+  } catch {
+    // ignore
+  }
+  return "";
+}
+
+function openInBrowser(url) {
+  try {
+    if (process.platform === "win32") {
+      spawn("cmd.exe", ["/c", "start", "", url], { detached: true, stdio: "ignore" }).unref();
+    } else if (process.platform === "darwin") {
+      spawn("open", [url], { detached: true, stdio: "ignore" }).unref();
+    } else {
+      spawn("xdg-open", [url], { detached: true, stdio: "ignore" }).unref();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function copyToClipboard(text) {
+  try {
+    if (process.platform === "win32") {
+      execFileSync("clip.exe", [], { input: text, stdio: ["pipe", "ignore", "ignore"] });
+      return true;
+    }
+    if (process.platform === "darwin") {
+      execFileSync("pbcopy", [], { input: text, stdio: ["pipe", "ignore", "ignore"] });
+      return true;
+    }
+    for (const cmd of ["xclip", "xsel"]) {
+      if (commandExists(cmd)) {
+        const a = cmd === "xclip" ? ["-selection", "clipboard"] : ["--clipboard", "--input"];
+        execFileSync(cmd, a, { input: text, stdio: ["pipe", "ignore", "ignore"] });
+        return true;
+      }
+    }
+  } catch {
+    // ignore
   }
   return false;
 }
@@ -160,8 +202,10 @@ function detectLocalTools() {
   const claudeBin = commandExists("claude");
   const codexExists = fs.existsSync(codexDir) || commandExists("codex");
   const agyExists = fs.existsSync(agyDir) || commandExists("agy");
-  const cursorExists = fs.existsSync(cursorDb);
-  const vercelCli = commandExists("vercel");
+  const cursorExists = fs.existsSync(cursorDb) || commandExists("cursor");
+  const geminiExists = commandExists("gemini") || fs.existsSync(path.join(home, ".gemini", "tmp"));
+  const opencodeExists = commandExists("opencode");
+  const vercelGlobal = commandExists("vercel");
   const keytool = commandExists("keytool");
   const androidSdk = Boolean(process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT);
 
@@ -171,13 +215,17 @@ function detectLocalTools() {
       codex: codexExists,
       antigravity: agyExists,
       cursor: cursorExists,
+      "gemini-cli": geminiExists,
+      opencode: opencodeExists,
     },
     details: {
-      claude: claudeCred ? "signed in (~/.claude)" : claudeBin ? "CLI found (run claude auth login)" : "not detected",
+      claude: claudeCred ? "signed in" : claudeBin ? "CLI found" : "not detected",
       codex: codexExists ? "detected" : "not detected",
       antigravity: agyExists ? "detected" : "not detected",
-      cursor: cursorExists ? "state.vscdb found" : "not detected (can use CURSOR_SESSION_TOKEN)",
-      vercelCli,
+      cursor: cursorExists ? "detected" : "not detected",
+      "gemini-cli": geminiExists ? "detected" : "not detected",
+      opencode: opencodeExists ? "detected" : "not detected",
+      vercelGlobal,
       keytool,
       androidSdk,
     },
@@ -188,9 +236,9 @@ function parseProviderSelection(raw, detected) {
   const s = (raw || "").trim().toLowerCase();
   if (s === "detected") {
     const found = VALID_IDS.filter((id) => detected?.providers?.[id]);
-    return found.length > 0 ? found : [...VALID_IDS];
+    return found.length > 0 ? found : ["claude", "codex", "antigravity", "cursor"];
   }
-  if (!s || s === "all" || s === "*") return [...VALID_IDS];
+  if (!s || s === "all" || s === "*") return ["claude", "codex", "antigravity", "cursor"];
   const picked = new Set();
   for (const token of s.split(/[,\s]+/)) {
     if (!token) continue;
@@ -279,8 +327,40 @@ function runInteractiveCmd(cmd, args) {
   });
 }
 
-function pushVercelEnvStdin(key, value, sensitive = true) {
+function vercelBin(detected) {
+  return detected?.details?.vercelGlobal ? { cmd: "vercel", prefix: [] } : { cmd: "npx", prefix: ["--yes", "vercel"] };
+}
+
+function runVercelDeployCapture(detected) {
+  const vb = vercelBin(detected);
+  const args = [...vb.prefix, "--prod", "--yes"];
+  const res =
+    process.platform === "win32"
+      ? spawnSync("cmd.exe", ["/d", "/c", vb.cmd, ...args], {
+          cwd: projectRoot,
+          encoding: "utf8",
+          stdio: ["inherit", "pipe", "pipe"],
+        })
+      : spawnSync(vb.cmd, args, {
+          cwd: projectRoot,
+          encoding: "utf8",
+          stdio: ["inherit", "pipe", "pipe"],
+        });
+  const combined = `${res.stdout || ""}\n${res.stderr || ""}`;
+  if (res.stdout) process.stdout.write(res.stdout);
+  if (res.stderr) process.stderr.write(res.stderr);
+  const aliasMatch = combined.match(/Aliased\s+(https:\/\/[a-zA-Z0-9.-]+\.vercel\.app)/i);
+  const prodMatch = combined.match(/Production\s+(https:\/\/[a-zA-Z0-9.-]+\.vercel\.app)/i);
+  return {
+    status: res.status ?? 1,
+    url: (aliasMatch?.[1] || prodMatch?.[1] || "").replace(/\/+$/, ""),
+  };
+}
+
+function pushVercelEnvStdin(key, value, sensitive, detected) {
+  const vb = vercelBin(detected);
   const args = [
+    ...vb.prefix,
     "env",
     "add",
     key,
@@ -289,8 +369,8 @@ function pushVercelEnvStdin(key, value, sensitive = true) {
     "--yes",
     sensitive ? "--sensitive" : "--no-sensitive",
   ];
-  const cmd = process.platform === "win32" ? "cmd.exe" : "vercel";
-  const finalArgs = process.platform === "win32" ? ["/d", "/c", "vercel", ...args] : args;
+  const cmd = process.platform === "win32" ? "cmd.exe" : vb.cmd;
+  const finalArgs = process.platform === "win32" ? ["/d", "/c", vb.cmd, ...args] : args;
   execFileSync(cmd, finalArgs, {
     cwd: projectRoot,
     input: `${value}\n`,
@@ -315,7 +395,7 @@ function extractSha256FromKeystore(keystorePath, alias, storePass) {
 function updateAssetLinks(fingerprint) {
   const normalized = fingerprint.trim().toUpperCase();
   if (!SHA256_FP_RE.test(normalized)) {
-    throw new Error("Invalid SHA-256 fingerprint format. Expected 32 colon-separated hex pairs (AA:BB:...).");
+    throw new Error("Invalid SHA-256 fingerprint format (expected 32 colon-separated hex pairs).");
   }
   const json = fs.existsSync(assetLinksPath)
     ? JSON.parse(fs.readFileSync(assetLinksPath, "utf8"))
@@ -336,7 +416,7 @@ function updateAssetLinks(fingerprint) {
   fs.writeFileSync(assetLinksPath, JSON.stringify(json, null, 2) + "\n", "utf8");
 }
 
-function writeMacLaunchAgent(intervalMin) {
+function writeAndLoadMacLaunchAgent(intervalMin) {
   const plistDir = path.join(os.homedir(), "Library", "LaunchAgents");
   fs.mkdirSync(plistDir, { recursive: true });
   const plistPath = path.join(plistDir, "com.agentic-os.sync.plist");
@@ -360,7 +440,19 @@ function writeMacLaunchAgent(intervalMin) {
 </plist>
 `;
   fs.writeFileSync(plistPath, plist, "utf8");
-  return plistPath;
+  const loadRes = spawnSync("launchctl", ["load", "-w", plistPath], { stdio: "inherit" });
+  return { plistPath, loaded: loadRes.status === 0 };
+}
+
+function installLinuxCron(intervalMin) {
+  const cronLine = `*/${intervalMin} * * * * cd "${projectRoot}" && "${process.execPath}" scripts/sync.mjs >> sync.log 2>&1`;
+  const existing = spawnSync("crontab", ["-l"], { encoding: "utf8" });
+  const lines = (existing.status === 0 ? existing.stdout : "")
+    .split(/\r?\n/)
+    .filter((l) => l.trim() && !l.includes("scripts/sync.mjs"));
+  lines.push(cronLine);
+  const putRes = spawnSync("crontab", ["-"], { input: lines.join("\n") + "\n", encoding: "utf8" });
+  return { ok: putRes.status === 0, cronLine };
 }
 
 async function promptLine(promptText) {
@@ -372,100 +464,7 @@ async function promptLine(promptText) {
   }
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  if (args.help) {
-    printHelp();
-    return;
-  }
-
-  const existing = readExistingEnv();
-  const detected = detectLocalTools();
-
-  let appName = args.name || existing.get("NEXT_PUBLIC_APP_NAME") || "Agentic OS";
-  let defaultLocale =
-    (args.locale || existing.get("NEXT_PUBLIC_DEFAULT_LOCALE") || "en").toLowerCase() === "he"
-      ? "he"
-      : "en";
-  let providersRaw = args.providers || "";
-  let emailRaw = args.email || existing.get("ALLOWED_EMAIL") || "";
-  let appUrl = args.url || existing.get("DASHBOARD_SYNC_URL") || "";
-  let intervalMin = Number(args.interval || 15);
-  let cursorToken = args["cursor-token"] || existing.get("CURSOR_SESSION_TOKEN") || "";
-
-  if (!args.nonInteractive) {
-    console.log("\n==============================================================");
-    console.log("   Agentic OS Dashboard — Guided End-to-End Setup Wizard");
-    console.log("==============================================================\n");
-    console.log("Local environment check:");
-    console.log(`  Claude Code:        ${detected.details.claude}`);
-    console.log(`  OpenAI Codex:       ${detected.details.codex}`);
-    console.log(`  Google Antigravity: ${detected.details.antigravity}`);
-    console.log(`  Cursor IDE:         ${detected.details.cursor}`);
-    console.log(`  Vercel CLI:         ${detected.details.vercelCli ? "installed" : "not found (optional: npm i -g vercel)"}`);
-    console.log(`  Android SDK/Java:   SDK=${detected.details.androidSdk ? "found" : "unset"}, keytool=${detected.details.keytool ? "found" : "not found"}`);
-
-    console.log("\n--- Phase 1 / 5: Language, Branding & Providers ---\n");
-
-    const locAns = await promptLine(
-      `Default UI language ([1] English LTR, [2] Hebrew RTL) [${defaultLocale === "he" ? "2" : "1"}]: `
-    );
-    if (locAns === "2" || locAns.toLowerCase() === "he") defaultLocale = "he";
-    else if (locAns === "1" || locAns.toLowerCase() === "en") defaultLocale = "en";
-
-    const nameAns = await promptLine(`Dashboard title [${appName}]: `);
-    if (nameAns) appName = nameAns;
-
-    console.log("\nChoose which AI providers to monitor:");
-    PROVIDER_CATALOG.forEach((p, idx) => {
-      const tag = detected.providers[p.id] ? " [detected]" : "";
-      console.log(`  [${idx + 1}] ${p.id.padEnd(12)} — ${p.label}${tag}`);
-    });
-    const provAns = await promptLine(
-      `Enter numbers/IDs separated by commas, "detected", or "all" [all]: `
-    );
-    providersRaw = provAns || "all";
-
-    const chosenPreview = parseProviderSelection(providersRaw, detected);
-    if (chosenPreview.includes("cursor")) {
-      const curHint = detected.providers.cursor
-        ? "Cursor state.vscdb found — press Enter to auto-read, or paste WorkosCursorSessionToken override: "
-        : "Optional Cursor WorkosCursorSessionToken cookie (Enter to skip): ";
-      const curVal = await askSecret(curHint);
-      if (curVal) cursorToken = curVal;
-    }
-
-    const emailAns = await promptLine(
-      `Allowed Google account email(s) for OAuth login${emailRaw ? ` [${emailRaw}]` : " (comma-separated)"}: `
-    );
-    if (emailAns) emailRaw = emailAns;
-
-    const urlAns = await promptLine(
-      `Deployed Vercel URL (optional, leave blank if deploying in Phase 3)${appUrl ? ` [${appUrl}]` : ""}: `
-    );
-    if (urlAns) appUrl = urlAns.replace(/\/+$/, "");
-
-    const intAns = await promptLine(`Background sync interval in minutes [${intervalMin}]: `);
-    if (intAns) intervalMin = Math.max(5, Math.min(120, Number(intAns) || 15));
-  }
-
-  const enabledProviders = parseProviderSelection(providersRaw || "all", detected);
-  if (enabledProviders.length === 0) {
-    throw new Error(`No valid providers selected. Valid options: ${VALID_IDS.join(", ")}`);
-  }
-
-  const emails = emailRaw ? validateEmails(emailRaw) : [];
-  if (args.nonInteractive && emails.length === 0) {
-    throw new Error("--email is required in --non-interactive mode.");
-  }
-
-  if (appUrl && !/^https?:\/\//i.test(appUrl)) {
-    throw new Error(`Invalid deployment URL "${appUrl}". Must start with https:// (or http://localhost).`);
-  }
-  if (!Number.isFinite(intervalMin) || intervalMin < 5 || intervalMin > 120) {
-    intervalMin = 15;
-  }
-
+function saveLocalConfig({ existing, appName, defaultLocale, enabledProviders, emails, appUrl, intervalMin, cursorToken }) {
   const syncSecret = existing.get("SYNC_SECRET") || crypto.randomBytes(32).toString("hex");
   const authSecret = existing.get("AUTH_SECRET") || crypto.randomBytes(32).toString("hex");
   const widgetToken = existing.get("WIDGET_TOKEN") || crypto.randomBytes(24).toString("hex");
@@ -486,7 +485,6 @@ async function main() {
   }
   nextEnv.set("LOCAL_DEV_BYPASS_AUTH", existing.get("LOCAL_DEV_BYPASS_AUTH") || "true");
   if (cursorToken) nextEnv.set("CURSOR_SESSION_TOKEN", cursorToken);
-
   writeEnvMap(nextEnv);
 
   const cfgObj = {
@@ -497,105 +495,201 @@ async function main() {
     updatedAt: new Date().toISOString(),
   };
   fs.writeFileSync(configPath, JSON.stringify(cfgObj, null, 2) + "\n", "utf8");
+  return nextEnv;
+}
 
-  console.log("\n--- Phase 2 / 5: Secrets & Local Configuration Saved ---");
-  console.log(`  App Name:          ${appName}`);
-  console.log(`  Default Language:  ${defaultLocale.toUpperCase()} (${defaultLocale === "he" ? "RTL" : "LTR"})`);
-  console.log(`  Enabled Providers: ${enabledProviders.join(", ")}`);
-  console.log(`  Allowed Email(s):  ${emails.length > 0 ? emails.join(", ") : "(unset — fail-closed until configured)"}`);
-  console.log(`  Sync Interval:     every ${intervalMin} min`);
-  console.log(`  Written files:     .env.local (mode 0600, gitignored) + agentic-os.config.json (gitignored)`);
-
-  if (args.nonInteractive) {
-    console.log("\nNon-interactive setup complete. See INSTALL.md for Vercel, Google OAuth, Sync, and Android steps.\n");
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    printHelp();
     return;
   }
 
-  // Optional local collection smoke test
-  const testLocal = await promptLine("\nRun a quick local collection test now (`node scripts/collect.mjs`)? [y/N]: ");
-  if (isYes(testLocal, false)) {
+  const existing = readExistingEnv();
+  const detected = detectLocalTools();
+  const gitEmail = getGitEmail();
+
+  let appName = args.name || existing.get("NEXT_PUBLIC_APP_NAME") || "Agentic OS";
+  let defaultLocale =
+    (args.locale || existing.get("NEXT_PUBLIC_DEFAULT_LOCALE") || "en").toLowerCase() === "he"
+      ? "he"
+      : "en";
+  let providersRaw = args.providers || "detected";
+  let emailRaw = args.email || existing.get("ALLOWED_EMAIL") || gitEmail || "";
+  let appUrl = args.url || existing.get("DASHBOARD_SYNC_URL") || "";
+  let intervalMin = Number(args.interval || 15);
+  let cursorToken = args["cursor-token"] || existing.get("CURSOR_SESSION_TOKEN") || "";
+
+  // Express zero-question local setup
+  if (args.express) {
+    const enabledProviders = parseProviderSelection(providersRaw, detected);
+    const emails = emailRaw ? validateEmails(emailRaw) : [];
+    saveLocalConfig({ existing, appName, defaultLocale, enabledProviders, emails, appUrl, intervalMin, cursorToken });
+    console.log(`\n[setup] Express Local Setup complete! Providers: ${enabledProviders.join(", ")}`);
+    console.log("[setup] Collecting initial local snapshot...");
     runInteractiveCmd("node", [path.join(projectRoot, "scripts", "collect.mjs")]);
+    console.log("[setup] Building local History Lake...");
+    runInteractiveCmd("node", [path.join(projectRoot, "scripts", "index-history.mjs")]);
+    runInteractiveCmd("node", [path.join(projectRoot, "scripts", "doctor.mjs")]);
+    console.log("Start the dashboard anytime with: npm run dev  ->  http://127.0.0.1:3737\n");
+    return;
   }
 
-  // Phase 3: Optional Vercel + Private Blob
-  let vercelLinked = fs.existsSync(path.join(projectRoot, ".vercel", "project.json"));
-  console.log("\n--- Phase 3 / 5: Vercel Hosting & Private Blob (Optional) ---");
-  const doVercel = await promptLine("Configure Vercel deployment & push environment variables now? [y/N]: ");
-  if (isYes(doVercel, false)) {
-    if (!detected.details.vercelCli) {
-      console.log("Vercel CLI is not installed. Run `npm i -g vercel`, then re-run `npm run setup`.");
-    } else {
-      const doLogin = await promptLine("Run `vercel login` first? [y/N]: ");
-      if (isYes(doLogin, false)) runInteractiveCmd("vercel", ["login"]);
+  let mode = "cloud";
+  if (!args.nonInteractive) {
+    console.log("\n==============================================================");
+    console.log("   Agentic OS Dashboard — Easy Auto-Installer");
+    console.log("==============================================================\n");
+    console.log("Detected on this machine:");
+    for (const p of PROVIDER_CATALOG) {
+      const icon = detected.providers[p.id] ? "✓" : " ";
+      console.log(`  [${icon}] ${p.label.padEnd(28)} ${detected.details[p.id]}`);
+    }
+    console.log(`  [${detected.details.vercelGlobal ? "✓" : "~"}] Vercel CLI                   ${detected.details.vercelGlobal ? "installed" : "will use npx vercel automatically"}`);
 
-      if (!vercelLinked) {
-        const doLink = await promptLine("Run `vercel link` to connect or create a Vercel project? [Y/n]: ");
-        if (isYes(doLink, true)) {
-          const r = runInteractiveCmd("vercel", ["link"]);
-          vercelLinked = r.status === 0 || fs.existsSync(path.join(projectRoot, ".vercel", "project.json"));
-        }
-      }
+    console.log("\nChoose setup mode:");
+    console.log("  [1] Quick Local (30 sec — auto-detect, scan & open locally, no cloud needed)");
+    console.log("  [2] Full Cloud Setup (Vercel + Private Blob + Google OAuth + Auto-Sync)");
+    const modeAns = await promptLine("\nSelect [1/2] [1]: ");
+    mode = modeAns === "2" ? "cloud" : "local";
 
-      console.log("\nIMPORTANT: In Vercel Dashboard -> your project -> Storage -> Create Database -> Blob:");
-      console.log("  Select **PRIVATE** access (NEVER Public!).");
-      await promptLine("Press Enter once your Private Blob store is created (or to continue anyway): ");
+    const locAns = await promptLine(
+      `UI language ([1] English LTR, [2] Hebrew RTL) [${defaultLocale === "he" ? "2" : "1"}]: `
+    );
+    if (locAns === "2" || locAns.toLowerCase() === "he") defaultLocale = "he";
+    else if (locAns === "1" || locAns.toLowerCase() === "en") defaultLocale = "en";
 
-      const vUrl = await promptLine(`Your Vercel production URL${appUrl ? ` [${appUrl}]` : " (e.g. https://my-os.vercel.app)"}: `);
-      if (vUrl) {
-        appUrl = vUrl.replace(/\/+$/, "");
-        if (!/^https?:\/\//i.test(appUrl)) {
-          console.log(`Skipping URL save — "${appUrl}" must start with https://`);
-        } else {
-          nextEnv.set("NEXT_PUBLIC_APP_URL", appUrl);
-          nextEnv.set("DASHBOARD_SYNC_URL", appUrl);
-          writeEnvMap(nextEnv);
-        }
-      }
+    const nameAns = await promptLine(`Dashboard title [${appName}]: `);
+    if (nameAns) appName = nameAns;
 
-      if (vercelLinked) {
-        console.log("Pushing environment variables securely to Vercel (production + preview)...");
-        const cfgRes = runInteractiveCmd("node", [path.join(projectRoot, "scripts", "configure-env.mjs")]);
-        if (cfgRes.status !== 0) {
-          console.log("Warning: configure-env.mjs exited non-zero. Verify `vercel link` and ALLOWED_EMAIL.");
-        }
-      }
+    const detectedList = VALID_IDS.filter((id) => detected.providers[id]);
+    const provAns = await promptLine(
+      `Providers (detected=[${detectedList.join(",") || "all"}], or enter IDs / "all") [detected]: `
+    );
+    providersRaw = provAns || "detected";
+
+    if (mode === "cloud") {
+      const emailAns = await promptLine(
+        `Allowed Google email(s) for OAuth login${emailRaw ? ` [${emailRaw}]` : ""}: `
+      );
+      if (emailAns) emailRaw = emailAns;
+      const intAns = await promptLine(`Background sync interval in minutes [${intervalMin}]: `);
+      if (intAns) intervalMin = Math.max(5, Math.min(120, Number(intAns) || 15));
     }
   }
 
-  // Phase 4: Optional Google OAuth 2.0
-  console.log("\n--- Phase 4 / 5: Google OAuth 2.0 Security (Optional) ---");
-  const redirectHint = appUrl ? `${appUrl}/api/auth/callback/google` : "https://<your-app>.vercel.app/api/auth/callback/google";
-  console.log("To lock down your Vercel dashboard with Google Sign-In:");
-  console.log("  1. Open https://console.cloud.google.com/ -> APIs & Services -> OAuth consent screen");
-  console.log("     Add scopes: openid, email, profile. Add your email under Test users.");
-  console.log("  2. Credentials -> + Create credentials -> OAuth client ID -> Web application");
-  console.log(`  3. Authorized redirect URI:  ${redirectHint}`);
-  console.log('  4. Leave "Use this client for an AI-powered agent" UNCHECKED.');
+  const enabledProviders = parseProviderSelection(providersRaw, detected);
+  if (enabledProviders.length === 0) {
+    throw new Error(`No valid providers selected. Valid options: ${VALID_IDS.join(", ")}`);
+  }
 
-  const doOauth = await promptLine("\nEnter Google OAuth Client ID & Secret now and push to Vercel? [y/N]: ");
-  if (isYes(doOauth, false)) {
+  if (enabledProviders.includes("cursor") && !args.nonInteractive && !detected.providers.cursor) {
+    const curVal = await askSecret("Optional Cursor WorkosCursorSessionToken (Enter to skip): ");
+    if (curVal) cursorToken = curVal;
+  }
+
+  const emails = emailRaw ? validateEmails(emailRaw) : [];
+  if (args.nonInteractive && emails.length === 0) {
+    throw new Error("--email is required in --non-interactive mode.");
+  }
+  if (appUrl && !/^https?:\/\//i.test(appUrl)) {
+    throw new Error(`Invalid deployment URL "${appUrl}". Must start with https://`);
+  }
+  if (!Number.isFinite(intervalMin) || intervalMin < 5 || intervalMin > 120) intervalMin = 15;
+
+  const nextEnv = saveLocalConfig({
+    existing,
+    appName,
+    defaultLocale,
+    enabledProviders,
+    emails,
+    appUrl,
+    intervalMin,
+    cursorToken,
+  });
+
+  console.log(`\nSaved .env.local (mode 0600, gitignored) + agentic-os.config.json.`);
+  console.log(`Providers: ${enabledProviders.join(", ")} | Language: ${defaultLocale.toUpperCase()}`);
+
+  if (args.nonInteractive) {
+    console.log("\nNon-interactive setup complete. Run `npm run doctor` to verify.\n");
+    return;
+  }
+
+  // QUICK LOCAL MODE
+  if (mode === "local") {
+    console.log("\nRunning initial local scan & History Lake index...");
+    runInteractiveCmd("node", [path.join(projectRoot, "scripts", "collect.mjs")]);
+    runInteractiveCmd("node", [path.join(projectRoot, "scripts", "index-history.mjs")]);
+    runInteractiveCmd("node", [path.join(projectRoot, "scripts", "doctor.mjs")]);
+
+    const startNow = await promptLine("Start local dashboard and open http://127.0.0.1:3737 now? [Y/n]: ");
+    if (isYes(startNow, true)) {
+      setTimeout(() => openInBrowser("http://127.0.0.1:3737"), 2500);
+      runInteractiveCmd("npm", ["run", "dev"]);
+    }
+    return;
+  }
+
+  // FULL CLOUD MODE (uses npx vercel automatically if not installed globally)
+  const vb = vercelBin(detected);
+  console.log("\n--- Cloud Step 1 / 3: Vercel Deploy & Private Blob ---");
+  let vercelLinked = fs.existsSync(path.join(projectRoot, ".vercel", "project.json"));
+  if (!vercelLinked) {
+    const doLogin = await promptLine("Sign in to Vercel (`vercel login`)? [Y/n]: ");
+    if (isYes(doLogin, true)) runInteractiveCmd(vb.cmd, [...vb.prefix, "login"]);
+    const doLink = await promptLine("Link or create Vercel project (`vercel link`)? [Y/n]: ");
+    if (isYes(doLink, true)) {
+      const r = runInteractiveCmd(vb.cmd, [...vb.prefix, "link"]);
+      vercelLinked = r.status === 0 || fs.existsSync(path.join(projectRoot, ".vercel", "project.json"));
+    }
+  }
+
+  if (vercelLinked) {
+    const openBlob = await promptLine("Open Vercel Dashboard to create a PRIVATE Blob store (required once)? [Y/n]: ");
+    if (isYes(openBlob, true)) openInBrowser("https://vercel.com/dashboard");
+    await promptLine("Press Enter after creating your PRIVATE Blob store (NEVER Public): ");
+
+    console.log("Pushing environment variables securely to Vercel...");
+    runInteractiveCmd("node", [path.join(projectRoot, "scripts", "configure-env.mjs")]);
+
+    console.log("Deploying to Vercel Production and auto-detecting your URL...");
+    const dep = runVercelDeployCapture(detected);
+    if (dep.url) {
+      appUrl = dep.url;
+      nextEnv.set("NEXT_PUBLIC_APP_URL", appUrl);
+      nextEnv.set("DASHBOARD_SYNC_URL", appUrl);
+      writeEnvMap(nextEnv);
+      console.log(`Detected live URL: ${appUrl} (saved to .env.local!)`);
+    }
+  }
+
+  console.log("\n--- Cloud Step 2 / 3: Google OAuth 2.0 Lock ---");
+  const redirectUri = appUrl
+    ? `${appUrl}/api/auth/callback/google`
+    : "https://<your-app>.vercel.app/api/auth/callback/google";
+  const copied = copyToClipboard(redirectUri);
+  console.log(`Authorized Redirect URI: ${redirectUri}${copied ? "  (copied to clipboard!)" : ""}`);
+  const openGcp = await promptLine("Open Google Cloud Console Credentials page in your browser? [Y/n]: ");
+  if (isYes(openGcp, true)) openInBrowser("https://console.cloud.google.com/apis/credentials");
+  console.log('Tip: Create OAuth Client ID -> Web application -> paste Redirect URI -> leave "AI-powered agent" unchecked.');
+
+  const doOauth = await promptLine("\nPaste Google OAuth Client ID & Secret now to finish? [Y/n]: ");
+  if (isYes(doOauth, true) && vercelLinked) {
     const clientId = await promptLine("GOOGLE_CLIENT_ID: ");
     const clientSecret = await askSecret("GOOGLE_CLIENT_SECRET (hidden): ");
-    if (clientId && clientSecret && detected.details.vercelCli && vercelLinked) {
-      pushVercelEnvStdin("GOOGLE_CLIENT_ID", clientId, true);
-      pushVercelEnvStdin("GOOGLE_CLIENT_SECRET", clientSecret, true);
-      if (appUrl) pushVercelEnvStdin("NEXT_PUBLIC_APP_URL", appUrl, false);
-      console.log("Saved GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET securely to Vercel (never echoed or written to git).");
-
-      const doDeploy = await promptLine("Deploy to production now (`vercel --prod`)? [Y/n]: ");
-      if (isYes(doDeploy, true)) runInteractiveCmd("vercel", ["--prod"]);
-    } else if (!clientId || !clientSecret) {
-      console.log("Skipped OAuth push — both Client ID and Secret are required.");
-    } else {
-      console.log("Vercel CLI is not linked yet. Save them later via `vercel env add` or scripts/configure-google-oauth.ps1.");
+    if (clientId && clientSecret) {
+      pushVercelEnvStdin("GOOGLE_CLIENT_ID", clientId, true, detected);
+      pushVercelEnvStdin("GOOGLE_CLIENT_SECRET", clientSecret, true, detected);
+      if (appUrl) pushVercelEnvStdin("NEXT_PUBLIC_APP_URL", appUrl, false, detected);
+      console.log("Saved OAuth secrets to Vercel. Redeploying...");
+      runInteractiveCmd(vb.cmd, [...vb.prefix, "--prod", "--yes"]);
     }
   }
 
-  // Phase 5: Optional Background Sync + Android Companion App
-  console.log("\n--- Phase 5 / 5: Background Sync & Android App (Optional) ---");
-
-  const doSyncSetup = await promptLine(`Set up automatic background sync every ${intervalMin} min for ${process.platform}? [y/N]: `);
-  if (isYes(doSyncSetup, false)) {
+  console.log("\n--- Cloud Step 3 / 3: Automatic Background Sync & Extras ---");
+  const doSyncSetup = await promptLine(`Enable automatic sync every ${intervalMin} min? [Y/n]: `);
+  if (isYes(doSyncSetup, true)) {
     if (process.platform === "win32") {
       runInteractiveCmd("powershell", [
         "-ExecutionPolicy",
@@ -606,55 +700,46 @@ async function main() {
         String(intervalMin),
       ]);
     } else if (process.platform === "darwin") {
-      const plistPath = writeMacLaunchAgent(intervalMin);
-      console.log(`Created LaunchAgent: ${plistPath}`);
-      console.log(`Load it with: launchctl load "${plistPath}"`);
+      const res = writeAndLoadMacLaunchAgent(intervalMin);
+      console.log(`LaunchAgent created: ${res.plistPath} (${res.loaded ? "loaded!" : "run launchctl load -w"})`);
     } else {
-      const cronLine = `*/${intervalMin} * * * * cd "${projectRoot}" && "${process.execPath}" scripts/sync.mjs >> sync.log 2>&1`;
-      console.log("Run `crontab -e` and add this line:");
-      console.log(`  ${cronLine}`);
+      const res = installLinuxCron(intervalMin);
+      console.log(res.ok ? `Cron job installed: ${res.cronLine}` : `Add to crontab -e: ${res.cronLine}`);
+    }
+    if (appUrl) {
+      console.log("Running your first live cloud sync...");
+      runInteractiveCmd("node", [path.join(projectRoot, "scripts", "sync.mjs")]);
     }
   }
 
-  const doAndroid = await promptLine("\nSet up the Android companion app & home-screen widgets? [y/N]: ");
+  const doAndroid = await promptLine("\nBuild the optional Android companion app & widgets? [y/N]: ");
   if (isYes(doAndroid, false)) {
     if (process.platform === "win32") {
-      const buildNow = await promptLine("Build APK now using android-widget/build-apk.ps1? [y/N]: ");
-      if (isYes(buildNow, false)) {
-        runInteractiveCmd("powershell", [
-          "-ExecutionPolicy",
-          "Bypass",
-          "-File",
-          path.join(projectRoot, "android-widget", "build-apk.ps1"),
-        ]);
-      }
+      runInteractiveCmd("powershell", [
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        path.join(projectRoot, "android-widget", "build-apk.ps1"),
+      ]);
     } else {
-      console.log("To build on macOS/Linux:");
-      console.log("  cd android-widget && ./gradlew assembleRelease");
-      console.log("  (Set DASHBOARD_SYNC_URL and WIDGET_TOKEN in android-widget/local.properties or gradle.properties)");
+      console.log("Build on macOS/Linux: cd android-widget && ./gradlew assembleRelease");
     }
-
-    const doAssetLinks = await promptLine(
-      "\nUpdate public/.well-known/assetlinks.json for fullscreen TWA (hide browser address bar)? [y/N]: "
-    );
-    if (isYes(doAssetLinks, false)) {
+    const doAsset = await promptLine("Update public/.well-known/assetlinks.json for fullscreen TWA? [y/N]: ");
+    if (isYes(doAsset, false)) {
       let fp = null;
       if (detected.details.keytool) {
-        const ksPath = await promptLine("Keystore file path (leave blank to paste SHA-256 manually): ");
+        const ksPath = await promptLine("Keystore file path (Enter to paste SHA-256 manually): ");
         if (ksPath) {
           const alias = await promptLine("Key alias (optional): ");
           const pass = await askSecret("Keystore password (hidden): ");
           fp = extractSha256FromKeystore(ksPath, alias, pass);
-          if (!fp) console.log("Could not extract SHA-256 automatically from keystore.");
         }
       }
-      if (!fp) {
-        fp = await promptLine("Paste SHA-256 fingerprint (AA:BB:CC:...): ");
-      }
+      if (!fp) fp = await promptLine("Paste SHA-256 fingerprint (AA:BB:CC:...): ");
       if (fp) {
         try {
           updateAssetLinks(fp);
-          console.log(`Updated ${assetLinksPath}. Redeploy with \`vercel --prod\` to activate fullscreen TWA.`);
+          console.log(`Updated ${assetLinksPath}. Redeploy with \`npx vercel --prod\`.`);
         } catch (err) {
           console.log(`Skipped assetlinks.json update: ${err.message}`);
         }
@@ -662,11 +747,11 @@ async function main() {
     }
   }
 
-  console.log("\nAll done! Summary of helpful commands:");
-  console.log("  npm run dev      — Local dashboard (http://127.0.0.1:3737)");
-  console.log("  npm run collect  — Collect local AI quotas & sessions");
-  console.log("  npm run sync     — Push sanitized snapshot to Vercel");
-  console.log("  See INSTALL.md for troubleshooting and advanced options.\n");
+  runInteractiveCmd("node", [path.join(projectRoot, "scripts", "doctor.mjs")]);
+  if (appUrl) {
+    const openApp = await promptLine(`Open ${appUrl} in your browser now? [Y/n]: `);
+    if (isYes(openApp, true)) openInBrowser(appUrl);
+  }
 }
 
 main().catch((err) => {

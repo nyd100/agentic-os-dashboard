@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getAppName } from "@/lib/config";
-import { readSnapshot } from "@/lib/storage";
+import { readAttentionAck, readSnapshot } from "@/lib/storage";
 import type { ProviderId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -50,8 +50,9 @@ export async function GET(req: NextRequest) {
   }
 
   let snapshot;
+  let ack;
   try {
-    snapshot = await readSnapshot();
+    [snapshot, ack] = await Promise.all([readSnapshot(), readAttentionAck()]);
   } catch (err) {
     console.error("[api/widget] readSnapshot failed:", err);
     return NextResponse.json({ error: "Failed to read telemetry snapshot" }, { status: 500 });
@@ -60,7 +61,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "No telemetry snapshot yet" }, { status: 404 });
   }
 
-  const etag = `W/"${snapshot.updatedAt}"`;
+  const etag = `W/"${snapshot.updatedAt}:${ack?.updatedAt || "0"}"`;
   if (req.headers.get("if-none-match") === etag) {
     return new NextResponse(null, {
       status: 304,
@@ -110,13 +111,31 @@ export async function GET(req: NextRequest) {
   candidates.sort((a, b) => a.used5h - b.used5h);
   const recommended = candidates[0] || null;
 
-  const attentionSessionsCount = (snapshot.sessions || []).filter(
-    (s) => s.lane === "needs_attention" || s.lane === "waiting"
-  ).length;
-  const attentionMissionsCount = (snapshot.missions || []).filter(
-    (m) => m.status === "awaiting_review" || m.status === "failed"
-  ).length;
-  const attentionCount = attentionSessionsCount + attentionMissionsCount;
+  const hotspotIds = new Set(
+    (snapshot.analytics?.errorHotspots || [])
+      .filter((h) => h.errorCount >= 3)
+      .map((h) => h.sessionId)
+  );
+  const isAcked = (id: string, at: string) => {
+    const seenTs = ack?.seen?.[id];
+    const disTs = ack?.dismissed?.[id];
+    return Boolean((seenTs && seenTs >= at) || (disTs && disTs >= at));
+  };
+  let attentionCount = 0;
+  for (const s of snapshot.sessions || []) {
+    if (s.lane === "needs_attention" || (hotspotIds.has(s.id) && s.lane !== "completed")) {
+      if (!isAcked(`att-s-${s.id}`, s.lastActivityAt)) attentionCount++;
+    } else if (s.lane === "waiting") {
+      if (!isAcked(`att-w-${s.id}`, s.lastActivityAt)) attentionCount++;
+    }
+  }
+  for (const m of snapshot.missions || []) {
+    if (m.status === "awaiting_review") {
+      if (!isAcked(`att-m-${m.id}`, m.updatedAt)) attentionCount++;
+    } else if (m.status === "failed") {
+      if (!isAcked(`att-mf-${m.id}`, m.updatedAt)) attentionCount++;
+    }
+  }
 
   const payload = {
     appName: getAppName(),

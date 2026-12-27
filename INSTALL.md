@@ -23,8 +23,19 @@ Before you begin, make sure you have:
 
 ---
 
-## 2. One-Command Guided Installer (`npm run setup`)
+## 2. Easiest Install (One-Line Auto-Installer)
 
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/nyd100/agentic-os-dashboard/main/install.ps1 | iex
+```
+
+**macOS / Linux:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/nyd100/agentic-os-dashboard/main/install.sh | bash
+```
+
+Or manually:
 ```bash
 git clone https://github.com/nyd100/agentic-os-dashboard.git
 cd agentic-os-dashboard
@@ -32,15 +43,12 @@ npm install
 npm run setup
 ```
 
-### What the 5-Phase Wizard Does
+### Choose Your Setup Mode
 
-| Phase | Action |
-| --- | --- |
-| **Phase 1 — Language, Branding & Providers** | Auto-detects installed AI tools (`claude`, `codex`, `antigravity`, `cursor`), Vercel CLI, `keytool`, and Android SDK. Lets you pick default language (**English LTR** or **Hebrew RTL**), dashboard title, providers (`all`, `detected`, or custom list), allowed Google email(s), and sync interval. |
-| **Phase 2 — Secrets & Local Config** | Generates cryptographically random `SYNC_SECRET` (64 hex), `AUTH_SECRET` (64 hex), and `WIDGET_TOKEN` (48 hex). Writes gitignored `.env.local` (mode `0600`) and `agentic-os.config.json`. Offers a local collection smoke test (`node scripts/collect.mjs`). |
-| **Phase 3 — Vercel & Private Blob** *(optional)* | Guides `vercel login`, `vercel link`, and creating a **Private** Vercel Blob store. Saves your deployment URL and runs `scripts/configure-env.mjs` to push env vars securely via stdin. |
-| **Phase 4 — Google OAuth 2.0** *(optional)* | Prints the exact Authorized Redirect URI (`https://<your-app>.vercel.app/api/auth/callback/google`), collects `GOOGLE_CLIENT_ID` and masked `GOOGLE_CLIENT_SECRET`, pushes them to Vercel, and offers `vercel --prod`. |
-| **Phase 5 — Sync & Android App** *(optional)* | Registers Windows Task Scheduler (`Agentic-OS-Sync`), creates macOS `launchd` plist, or prints Linux `cron` line. Optionally builds the Android APK and extracts/validates the keystore SHA-256 fingerprint to update `public/.well-known/assetlinks.json`. |
+- **Quick Local (30 seconds, no cloud needed):** Auto-detects installed AI tools, generates secrets, runs initial quota + History Lake scan, runs `npm run doctor`, and opens `http://127.0.0.1:3737`.
+- **Express zero-question local:** `npm run setup -- --express`
+- **Full Cloud Setup:** Uses `npx vercel` automatically if Vercel CLI isn't global, auto-detects your deployed `.vercel.app` URL, **copies your Google OAuth Redirect URI straight to clipboard**, opens Vercel & Google Cloud pages in your browser, registers background sync automatically, and finishes with `npm run doctor`.
+- **Health check anytime:** `npm run doctor`
 
 ### Non-Interactive / Automation Flags
 
