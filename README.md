@@ -100,51 +100,66 @@ flowchart LR
 
 ---
 
-## Quick Start
+## Quick Start (30 Seconds)
 
-> For the complete walkthrough (including Vercel Private Blob, Google OAuth 2.0, background sync on Windows/macOS/Linux, Android APK + TWA, and troubleshooting), see **[INSTALL.md](INSTALL.md)**.
+> For the complete step-by-step walkthrough (Vercel Private Blob, Google OAuth 2.0, background sync, Android APK + TWA, and troubleshooting), see **[INSTALL.md](INSTALL.md)**.
 
-### 1. Clone & Install
+### Option A — One-Line Auto-Installer (Easiest)
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/nyd100/agentic-os-dashboard/main/install.ps1 | iex
+```
+
+**macOS / Linux (Bash):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/nyd100/agentic-os-dashboard/main/install.sh | bash
+```
+
+Both scripts verify Git & Node.js 20+, clone the repo, run `npm install`, and launch the interactive setup menu.
+
+### Option B — Express Local Mode (Zero Questions)
 
 ```bash
 git clone https://github.com/nyd100/agentic-os-dashboard.git
 cd agentic-os-dashboard
 npm install
+npm run setup -- --express
+npm run dev
 ```
 
-### 2. Run the Interactive Setup Wizard
+Auto-detects installed AI tools, generates secrets, runs your initial quota + History Lake scan, executes `npm run doctor`, and serves locally on `http://127.0.0.1:3737`.
 
-Choose which providers to monitor (`claude`, `codex`, `antigravity`, `cursor`), set your allowed Google email(s), and generate cryptographically random secrets (`SYNC_SECRET`, `AUTH_SECRET`, `WIDGET_TOKEN`):
+### Option C — 2-Path Interactive Setup (`npm run setup`)
 
-```bash
-npm run setup
-```
+- **`[1] Quick Local (30 sec)`** — auto-detects installed providers, scans locally, runs `npm run doctor`, and automatically opens `http://127.0.0.1:3737` in your browser.
+- **`[2] Full Cloud Setup`** — automatically uses `npx vercel` if Vercel CLI isn't installed globally, auto-detects your deployed `.vercel.app` URL, **copies your Google OAuth Redirect URI straight to clipboard**, opens Vercel & Google Cloud pages in your browser, registers background sync automatically, and verifies with `npm run doctor`.
 
-For automation / non-interactive setups:
+### Option D — Non-Interactive / Automation Flags
 
 ```bash
 node scripts/setup.mjs --non-interactive \
   --name "My Agentic OS" \
-  --providers claude,codex,cursor \
+  --locale en \
+  --providers detected \
   --email you@example.com \
   --url https://your-app.vercel.app \
   --interval 15
 ```
 
+### Health & Setup Doctor (Anytime)
+
+```bash
+npm run doctor
+```
+
+Checks Node.js, detected AI tools, `.env.local` keys (never prints secret values), Vercel link, background sync schedule, and local caches.
+
 This writes two **gitignored** local files:
 - `.env.local` (mode `0600`) — provider selection, allowlist email(s), generated secrets, and deployment URL.
 - `agentic-os.config.json` — dashboard title, enabled providers, and sync interval.
 
-> **Never commit `.env.local`, `agentic-os.config.json`, or `.usage-cache.json`.** All three are excluded in `.gitignore` and `.vercelignore`.
-
-### 3. Preview Locally
-
-```bash
-npm run collect
-npm run dev
-```
-
-Open `http://127.0.0.1:3737`. Local dev binds exclusively to `127.0.0.1` so no other machine on your LAN/VPN can reach it.
+> **Never commit `.env.local`, `agentic-os.config.json`, `.usage-cache.json`, `.history-cache.json`, or `.attention-ack.json`.** All are excluded in `.gitignore` and `.vercelignore`.
 
 ---
 
@@ -264,9 +279,15 @@ crontab -e
 
 ---
 
-## Android Companion App & Dual Widgets (Optional)
+## Android Companion App & Universal Multi-Resolution Widgets (Optional)
 
-The `android-widget/` project builds a standalone, ad-free Android APK that launches your deployed dashboard in fullscreen TWA mode and includes **two home-screen widget styles** (each available in **Dark** and **Light** themes):
+The `android-widget/` project builds a standalone, ad-free Android APK (**Android 8.0–17 / `minSdk 26`**) supporting **all screen sizes and resolutions** — not just large flagships:
+- **Compact phones (`< 360dp`)** — 720p screens and narrow 3-column launcher grids
+- **Standard phones (`360–399dp`)** — Pixel, Galaxy S/A, OnePlus, Xiaomi
+- **Large flagships (`400dp+`)** — Galaxy S26 Ultra, Pixel Pro XL
+- **Foldables & tablets (`600dp+`)** — Galaxy Z Fold, Pixel Tablet, Tab S (split-screen & resizable enabled)
+
+Includes **two resizable home-screen widget styles** (each in **Dark** and **Light** themes) with locale-aware LTR/RTL layout, dynamic dial rendering on resize (`onAppWidgetOptionsChanged`), broad Custom Tabs/TWA browser support (Chrome, Samsung Internet, Brave, Edge, Firefox), and **server-synced Attention badge auto-clear** (`⚠ N` clears automatically once read on the web dashboard):
 - **Circular Gauges Widget** — compact 5h & weekly rings with reset countdowns.
 - **Progress Bars Widget** — clean horizontal bars with percentages and reset timers.
 
@@ -278,7 +299,7 @@ Requires JDK 17/21 and the Android SDK (`ANDROID_HOME` / `ANDROID_SDK_ROOT`):
 powershell -ExecutionPolicy Bypass -File android-widget/build-apk.ps1
 ```
 
-The script automatically reads `DASHBOARD_SYNC_URL` and `WIDGET_TOKEN` from `.env.local` and outputs `AgenticOS-Android.apk` inside `android-widget/`.
+The script automatically reads `DASHBOARD_SYNC_URL` and `WIDGET_TOKEN` from `.env.local` and outputs `AgenticOS-Android.apk`.
 
 ### Fullscreen TWA Verification (`assetlinks.json`)
 

@@ -185,7 +185,7 @@ crontab -e
 
 ## 7. Android Companion App, Dual Widgets & Fullscreen TWA
 
-The `android-widget/` project builds an ad-free native APK with two resizable home-screen widgets (**Circular Gauges** and **Progress Bars**, each in Dark & Light themes) plus a fullscreen dashboard launcher.
+The `android-widget/` project builds an ad-free native APK (**Android 8.0–17 / `minSdk 26`**) with responsive `dimens.xml` buckets for **compact phones (`<360dp`), standard phones (`360–399dp`), large flagships (`400dp+`), and foldables/tablets (`600dp+`)**, locale-aware LTR/RTL layout, and two resizable home-screen widgets (**Circular Gauges** and **Progress Bars**, each in Dark & Light themes) plus a fullscreen dashboard launcher supporting Chrome, Samsung Internet, Brave, Edge, and Firefox.
 
 ### Build the APK
 

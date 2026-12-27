@@ -42,7 +42,10 @@ class MainActivity : AppCompatActivity() {
             "com.android.chrome",
             "com.chrome.beta",
             "com.chrome.dev",
-            "com.sec.android.app.sbrowser"
+            "com.sec.android.app.sbrowser",
+            "com.brave.browser",
+            "com.microsoft.emmx",
+            "org.mozilla.firefox"
         )
         val provider = try {
             CustomTabsClient.getPackageName(this, preferredBrowsers, true)

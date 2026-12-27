@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Large Android flagships (400dp+: Galaxy S26 Ultra, Pixel Pro XL) -->
+<resources>
+    <dimen name="widget_pad_h">11dp</dimen>
+    <dimen name="widget_pad_v">10dp</dimen>
+    <dimen name="widget_title_size">13sp</dimen>
+    <dimen name="widget_meta_size">11sp</dimen>
+    <dimen name="widget_btn_size">26dp</dimen>
+    <dimen name="widget_label_col">82dp</dimen>
+    <dimen name="widget_dial_size">46dp</dimen>
+    <dimen name="widget_agent_title">12.5sp</dimen>
+    <dimen name="widget_agent_sub">9.5sp</dimen>
+    <dimen name="widget_reset_size">9.5sp</dimen>
+
+    <dimen name="bars_label_col">90dp</dimen>
+    <dimen name="bars_badge_size">26dp</dimen>
+    <dimen name="bars_title_size">12sp</dimen>
+    <dimen name="bars_pct_size">13sp</dimen>
+    <dimen name="bars_reset_size">9sp</dimen>
+    <dimen name="bars_pill_text">9sp</dimen>
+</resources>

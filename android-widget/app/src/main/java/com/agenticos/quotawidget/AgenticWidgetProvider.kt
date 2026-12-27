@@ -67,22 +67,6 @@ class AgenticWidgetProvider : AppWidgetProvider() {
             if (ids.isEmpty()) return
 
             val light = isLightMode(context)
-            val views = buildBaseViews(context, light)
-            views.setTextViewText(
-                R.id.updated_text,
-                if (data.staleMinutes <= 1) context.getString(R.string.widget_now)
-                else context.getString(R.string.widget_mins_ago, data.staleMinutes)
-            )
-            if (data.attentionCount > 0) {
-                views.setViewVisibility(R.id.attention_badge, android.view.View.VISIBLE)
-                views.setTextViewText(
-                    R.id.attention_badge,
-                    context.getString(R.string.widget_attention_badge, data.attentionCount)
-                )
-            } else {
-                views.setViewVisibility(R.id.attention_badge, android.view.View.GONE)
-            }
-
             val dialText = if (light) "#0F172A" else "#FFFFFF"
             val claudePrimary = if (light) "#EA580C" else "#F97316"
             val claudeSecondary = if (light) "#F97316" else "#FB923C"
@@ -90,59 +74,88 @@ class AgenticWidgetProvider : AppWidgetProvider() {
             val codexSecondary = if (light) "#3B82F6" else "#60A5FA"
             val googlePrimary = if (light) "#059669" else "#10B981"
             val googleSecondary = if (light) "#10B981" else "#34D399"
-
-            views.setImageViewBitmap(
-                R.id.dial_claude_5h,
-                DialRenderer.renderDial(data.claude5h, claudePrimary, dialText, 200, 20f, light)
-            )
-            views.setTextViewText(R.id.reset_claude_5h, data.claudeReset5h)
-            views.setImageViewBitmap(
-                R.id.dial_claude_7d,
-                DialRenderer.renderDial(data.claude7d, claudeSecondary, dialText, 200, 20f, light)
-            )
-            views.setTextViewText(R.id.reset_claude_7d, data.claudeReset7d)
-
-            views.setImageViewBitmap(
-                R.id.dial_codex_5h,
-                DialRenderer.renderDial(data.codex5h, codexPrimary, dialText, 200, 20f, light)
-            )
-            views.setTextViewText(R.id.reset_codex_5h, data.codexReset5h)
-            views.setImageViewBitmap(
-                R.id.dial_codex_7d,
-                DialRenderer.renderDial(data.codex7d, codexSecondary, dialText, 200, 20f, light)
-            )
-            views.setTextViewText(R.id.reset_codex_7d, data.codexReset7d)
-
-            views.setImageViewBitmap(
-                R.id.dial_google_5h,
-                DialRenderer.renderDial(data.googleGem5h, googlePrimary, dialText, 200, 20f, light)
-            )
-            views.setTextViewText(R.id.reset_google_5h, data.googleReset5h)
-            views.setImageViewBitmap(
-                R.id.dial_google_7d,
-                DialRenderer.renderDial(data.googleWeeklyPeak, googleSecondary, dialText, 200, 20f, light)
-            )
-            views.setTextViewText(R.id.reset_google_7d, data.googleReset7d)
-
-            if (data.hasCursor) {
-                val cursorPrimary = if (light) "#7C3AED" else "#8B5CF6"
-                val cursorSecondary = if (light) "#8B5CF6" else "#A78BFA"
-                views.setViewVisibility(R.id.row_cursor, android.view.View.VISIBLE)
-                views.setImageViewBitmap(
-                    R.id.dial_cursor_5h,
-                    DialRenderer.renderDial(data.cursorUsed, cursorPrimary, dialText, 200, 20f, light)
-                )
-                views.setTextViewText(R.id.reset_cursor_5h, data.cursorReset)
-                views.setImageViewBitmap(
-                    R.id.dial_cursor_7d,
-                    DialRenderer.renderDial(data.cursorUsed, cursorSecondary, dialText, 200, 20f, light)
-                )
-                views.setTextViewText(R.id.reset_cursor_7d, data.cursorReset)
-            } else {
-                views.setViewVisibility(R.id.row_cursor, android.view.View.GONE)
-            }
+            val cursorPrimary = if (light) "#7C3AED" else "#8B5CF6"
+            val cursorSecondary = if (light) "#8B5CF6" else "#A78BFA"
 
             for (id in ids) {
+                val opts = mgr.getAppWidgetOptions(id)
+                val minW = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320) ?: 320
+                val dialPx = when {
+                    minW < 260 -> 160
+                    minW >= 420 -> 260
+                    else -> 200
+                }
+                val strokePx = when (dialPx) {
+                    160 -> 16f
+                    260 -> 24f
+                    else -> 20f
+                }
+
+                val views = buildBaseViews(context, light)
+                views.setTextViewText(
+                    R.id.updated_text,
+                    if (data.staleMinutes <= 1) context.getString(R.string.widget_now)
+                    else context.getString(R.string.widget_mins_ago, data.staleMinutes)
+                )
+                if (data.attentionCount > 0) {
+                    views.setViewVisibility(R.id.attention_badge, android.view.View.VISIBLE)
+                    views.setTextViewText(
+                        R.id.attention_badge,
+                        context.getString(R.string.widget_attention_badge, data.attentionCount)
+                    )
+                } else {
+                    views.setViewVisibility(R.id.attention_badge, android.view.View.GONE)
+                }
+
+                views.setImageViewBitmap(
+                    R.id.dial_claude_5h,
+                    DialRenderer.renderDial(data.claude5h, claudePrimary, dialText, dialPx, strokePx, light)
+                )
+                views.setTextViewText(R.id.reset_claude_5h, data.claudeReset5h)
+                views.setImageViewBitmap(
+                    R.id.dial_claude_7d,
+                    DialRenderer.renderDial(data.claude7d, claudeSecondary, dialText, dialPx, strokePx, light)
+                )
+                views.setTextViewText(R.id.reset_claude_7d, data.claudeReset7d)
+
+                views.setImageViewBitmap(
+                    R.id.dial_codex_5h,
+                    DialRenderer.renderDial(data.codex5h, codexPrimary, dialText, dialPx, strokePx, light)
+                )
+                views.setTextViewText(R.id.reset_codex_5h, data.codexReset5h)
+                views.setImageViewBitmap(
+                    R.id.dial_codex_7d,
+                    DialRenderer.renderDial(data.codex7d, codexSecondary, dialText, dialPx, strokePx, light)
+                )
+                views.setTextViewText(R.id.reset_codex_7d, data.codexReset7d)
+
+                views.setImageViewBitmap(
+                    R.id.dial_google_5h,
+                    DialRenderer.renderDial(data.googleGem5h, googlePrimary, dialText, dialPx, strokePx, light)
+                )
+                views.setTextViewText(R.id.reset_google_5h, data.googleReset5h)
+                views.setImageViewBitmap(
+                    R.id.dial_google_7d,
+                    DialRenderer.renderDial(data.googleWeeklyPeak, googleSecondary, dialText, dialPx, strokePx, light)
+                )
+                views.setTextViewText(R.id.reset_google_7d, data.googleReset7d)
+
+                if (data.hasCursor) {
+                    views.setViewVisibility(R.id.row_cursor, android.view.View.VISIBLE)
+                    views.setImageViewBitmap(
+                        R.id.dial_cursor_5h,
+                        DialRenderer.renderDial(data.cursorUsed, cursorPrimary, dialText, dialPx, strokePx, light)
+                    )
+                    views.setTextViewText(R.id.reset_cursor_5h, data.cursorReset)
+                    views.setImageViewBitmap(
+                        R.id.dial_cursor_7d,
+                        DialRenderer.renderDial(data.cursorUsed, cursorSecondary, dialText, dialPx, strokePx, light)
+                    )
+                    views.setTextViewText(R.id.reset_cursor_7d, data.cursorReset)
+                } else {
+                    views.setViewVisibility(R.id.row_cursor, android.view.View.GONE)
+                }
+
                 mgr.updateAppWidget(id, views)
             }
         }
@@ -201,6 +214,20 @@ class AgenticWidgetProvider : AppWidgetProvider() {
     ) {
         QuotaSyncWorker.schedule(context)
         refreshAllWidgets(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val cached = lastData ?: QuotaFetcher.loadCached(context)
+        if (cached != null) {
+            lastData = cached
+            applyDataToAllWidgets(context, cached)
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {

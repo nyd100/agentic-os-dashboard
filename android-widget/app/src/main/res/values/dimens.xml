@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Compact Android phones (< 360dp, e.g., 720p screens or narrow 3-column launcher grids) -->
+<resources>
+    <dimen name="widget_pad_h">7dp</dimen>
+    <dimen name="widget_pad_v">7dp</dimen>
+    <dimen name="widget_title_size">11sp</dimen>
+    <dimen name="widget_meta_size">9.5sp</dimen>
+    <dimen name="widget_btn_size">22dp</dimen>
+    <dimen name="widget_label_col">66dp</dimen>
+    <dimen name="widget_dial_size">36dp</dimen>
+    <dimen name="widget_agent_title">10.5sp</dimen>
+    <dimen name="widget_agent_sub">8.5sp</dimen>
+    <dimen name="widget_reset_size">8.5sp</dimen>
+
+    <dimen name="bars_label_col">74dp</dimen>
+    <dimen name="bars_badge_size">22dp</dimen>
+    <dimen name="bars_title_size">10.5sp</dimen>
+    <dimen name="bars_pct_size">11sp</dimen>
+    <dimen name="bars_reset_size">8sp</dimen>
+    <dimen name="bars_pill_text">8sp</dimen>
+</resources>

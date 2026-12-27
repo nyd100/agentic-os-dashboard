@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -69,8 +69,22 @@ upsertLocal("NEXT_PUBLIC_ENABLED_PROVIDERS", enabledProviders);
 upsertLocal("LOCAL_DEV_BYPASS_AUTH", "true");
 fs.writeFileSync(envPath, envText, { encoding: "utf8", mode: 0o600 });
 
+function hasGlobalVercel() {
+  try {
+    const tool = process.platform === "win32" ? "where.exe" : "which";
+    return spawnSync(tool, ["vercel"], { stdio: "ignore", windowsHide: true, timeout: 3000 }).status === 0;
+  } catch {
+    return false;
+  }
+}
+
+const useGlobalVercel = hasGlobalVercel();
+
 function pushVercelEnv(key, val, sensitive = true) {
+  const prefix = useGlobalVercel ? [] : ["--yes", "vercel"];
+  const bin = useGlobalVercel ? "vercel" : "npx";
   const args = [
+    ...prefix,
     "env",
     "add",
     key,
@@ -79,14 +93,16 @@ function pushVercelEnv(key, val, sensitive = true) {
     "--yes",
     sensitive ? "--sensitive" : "--no-sensitive",
   ];
-  const cmd = process.platform === "win32" ? "cmd.exe" : "vercel";
-  const finalArgs = process.platform === "win32" ? ["/d", "/c", "vercel", ...args] : args;
+  const cmd = process.platform === "win32" ? "cmd.exe" : bin;
+  const finalArgs = process.platform === "win32" ? ["/d", "/c", bin, ...args] : args;
   execFileSync(cmd, finalArgs, {
     cwd: projectRoot,
     input: `${val}\n`,
     stdio: ["pipe", "pipe", "pipe"],
   });
 }
+
+const appUrl = (process.env.NEXT_PUBLIC_APP_URL || getExisting("NEXT_PUBLIC_APP_URL") || "").trim();
 
 pushVercelEnv("SYNC_SECRET", syncSecret, true);
 pushVercelEnv("AUTH_SECRET", authSecret, true);
@@ -96,6 +112,7 @@ pushVercelEnv("NEXT_PUBLIC_APP_NAME", appName, false);
 pushVercelEnv("NEXT_PUBLIC_DEFAULT_LOCALE", defaultLocale, false);
 pushVercelEnv("ENABLED_PROVIDERS", enabledProviders, false);
 pushVercelEnv("NEXT_PUBLIC_ENABLED_PROVIDERS", enabledProviders, false);
+if (appUrl) pushVercelEnv("NEXT_PUBLIC_APP_URL", appUrl, false);
 
 console.log(
   `Configured secrets, ALLOWED_EMAIL, NEXT_PUBLIC_APP_NAME (${appName}), NEXT_PUBLIC_DEFAULT_LOCALE (${defaultLocale}), and ENABLED_PROVIDERS (${enabledProviders}) in .env.local and Vercel (production + preview).`

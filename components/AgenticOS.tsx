@@ -332,9 +332,12 @@ export default function AgenticOS() {
           }
           return out;
         };
-        const mergedSeen = mergeMax(localSeen, json.ack.seen || {});
-        const mergedDismissed = mergeMax(localDismissed, json.ack.dismissed || {});
-        const mergedFleet = { ...localFleet, ...(json.ack.dismissedFleet || {}) };
+        const serverSeen = (json.ack.seen || {}) as Record<string, string>;
+        const serverDis = (json.ack.dismissed || {}) as Record<string, string>;
+        const serverFleet = (json.ack.dismissedFleet || {}) as Record<string, string>;
+        const mergedSeen = mergeMax(localSeen, serverSeen);
+        const mergedDismissed = mergeMax(localDismissed, serverDis);
+        const mergedFleet = { ...localFleet, ...serverFleet };
         setSeenAttentionMap(mergedSeen);
         setDismissedAttentionMap(mergedDismissed);
         setDismissedFleetAlerts(mergedFleet);
@@ -344,6 +347,28 @@ export default function AgenticOS() {
           window.localStorage.setItem("agentic-os-dismissed-fleet-alerts", JSON.stringify(mergedFleet));
         } catch {
           // ignore
+        }
+
+        // Backfill any locally-read alerts to the server so Android widgets clear immediately
+        const deltaSeen: Record<string, string> = {};
+        const deltaDis: Record<string, string> = {};
+        const deltaFleet: Record<string, string> = {};
+        for (const [k, v] of Object.entries(localSeen)) {
+          if (!serverSeen[k] || v > serverSeen[k]) deltaSeen[k] = v;
+        }
+        for (const [k, v] of Object.entries(localDismissed)) {
+          if (!serverDis[k] || v > serverDis[k]) deltaDis[k] = v;
+        }
+        for (const [k, v] of Object.entries(localFleet)) {
+          if (serverFleet[k] !== v) deltaFleet[k] = v;
+        }
+        if (Object.keys(deltaSeen).length > 0 || Object.keys(deltaDis).length > 0 || Object.keys(deltaFleet).length > 0) {
+          fetch("/api/attention-ack", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ seen: deltaSeen, dismissed: deltaDis, dismissedFleet: deltaFleet }),
+            keepalive: true,
+          }).catch(() => {});
         }
       })
       .catch(() => {

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Foldables & Tablets (600dp+: Galaxy Z Fold inner, Pixel Tablet, Tab S) -->
+<resources>
+    <dimen name="widget_pad_h">14dp</dimen>
+    <dimen name="widget_pad_v">12dp</dimen>
+    <dimen name="widget_title_size">15sp</dimen>
+    <dimen name="widget_meta_size">12sp</dimen>
+    <dimen name="widget_btn_size">30dp</dimen>
+    <dimen name="widget_label_col">102dp</dimen>
+    <dimen name="widget_dial_size">56dp</dimen>
+    <dimen name="widget_agent_title">14sp</dimen>
+    <dimen name="widget_agent_sub">10.5sp</dimen>
+    <dimen name="widget_reset_size">10.5sp</dimen>
+
+    <dimen name="bars_label_col">112dp</dimen>
+    <dimen name="bars_badge_size">30dp</dimen>
+    <dimen name="bars_title_size">13.5sp</dimen>
+    <dimen name="bars_pct_size">14.5sp</dimen>
+    <dimen name="bars_reset_size">10sp</dimen>
+    <dimen name="bars_pill_text">10sp</dimen>
+</resources>

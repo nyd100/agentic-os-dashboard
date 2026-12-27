@@ -4,12 +4,12 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
-    android:layoutDirection="rtl"
+    android:layoutDirection="locale"
     android:orientation="vertical"
-    android:paddingStart="11dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="11dp"
-    android:paddingBottom="10dp">
+    android:paddingStart="@dimen/widget_pad_h"
+    android:paddingTop="@dimen/widget_pad_v"
+    android:paddingEnd="@dimen/widget_pad_h"
+    android:paddingBottom="@dimen/widget_pad_v">
 
     <!-- Sleek One UI Header -->
     <LinearLayout
@@ -30,7 +30,7 @@
             android:maxLines="1"
             android:text="Agentic OS"
             android:textColor="#F8FAFC"
-            android:textSize="13sp"
+            android:textSize="@dimen/widget_title_size"
             android:textStyle="bold" />
 
         <TextView
@@ -56,24 +56,24 @@
             android:paddingEnd="6dp"
             android:text="—"
             android:textColor="#94A3B8"
-            android:textSize="11sp" />
+            android:textSize="@dimen/widget_meta_size" />
 
         <TextView
             android:id="@+id/btn_theme"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
+            android:layout_width="@dimen/widget_btn_size"
+            android:layout_height="@dimen/widget_btn_size"
             android:layout_marginEnd="5dp"
             android:background="@drawable/btn_secondary_bg"
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="☀"
             android:textColor="#FCD34D"
-            android:textSize="13sp" />
+            android:textSize="@dimen/widget_title_size" />
 
         <TextView
             android:id="@+id/btn_refresh"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
+            android:layout_width="@dimen/widget_btn_size"
+            android:layout_height="@dimen/widget_btn_size"
             android:background="@drawable/btn_secondary_bg"
             android:gravity="center"
             android:includeFontPadding="false"
@@ -108,7 +108,7 @@
 
             <!-- Identity Pill + Official Logo + Agent Name -->
             <LinearLayout
-                android:layout_width="82dp"
+                android:layout_width="@dimen/widget_label_col"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
@@ -140,7 +140,7 @@
                         android:maxLines="1"
                         android:text="Claude"
                         android:textColor="#FB923C"
-                        android:textSize="12.5sp"
+                        android:textSize="@dimen/widget_agent_title"
                         android:textStyle="bold" />
 
                     <TextView
@@ -151,7 +151,7 @@
                         android:maxLines="1"
                         android:text="Code"
                         android:textColor="#94A3B8"
-                        android:textSize="9.5sp" />
+                        android:textSize="@dimen/widget_agent_sub" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -165,8 +165,8 @@
 
                 <ImageView
                     android:id="@+id/dial_claude_5h"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="@dimen/widget_dial_size"
+                    android:layout_height="@dimen/widget_dial_size"
                     android:contentDescription="Claude 5h" />
 
                 <LinearLayout
@@ -183,7 +183,7 @@
                         android:maxLines="1"
                         android:text="@string/widget_5h"
                         android:textColor="#FDBA74"
-                        android:textSize="11sp"
+                        android:textSize="@dimen/widget_meta_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -196,7 +196,7 @@
                         android:maxLines="1"
                         android:text="—"
                         android:textColor="#E2E8F0"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/widget_meta_size" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -210,8 +210,8 @@
 
                 <ImageView
                     android:id="@+id/dial_claude_7d"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="@dimen/widget_dial_size"
+                    android:layout_height="@dimen/widget_dial_size"
                     android:contentDescription="Claude Weekly" />
 
                 <LinearLayout
@@ -228,7 +228,7 @@
                         android:maxLines="1"
                         android:text="@string/widget_weekly"
                         android:textColor="#FDBA74"
-                        android:textSize="11sp"
+                        android:textSize="@dimen/widget_meta_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -241,7 +241,7 @@
                         android:maxLines="1"
                         android:text="—"
                         android:textColor="#E2E8F0"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/widget_meta_size" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -262,7 +262,7 @@
             android:paddingBottom="4dp">
 
             <LinearLayout
-                android:layout_width="82dp"
+                android:layout_width="@dimen/widget_label_col"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
@@ -294,7 +294,7 @@
                         android:maxLines="1"
                         android:text="GPT"
                         android:textColor="#60A5FA"
-                        android:textSize="12.5sp"
+                        android:textSize="@dimen/widget_agent_title"
                         android:textStyle="bold" />
 
                     <TextView
@@ -305,7 +305,7 @@
                         android:maxLines="1"
                         android:text="Codex"
                         android:textColor="#94A3B8"
-                        android:textSize="9.5sp" />
+                        android:textSize="@dimen/widget_agent_sub" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -318,8 +318,8 @@
 
                 <ImageView
                     android:id="@+id/dial_codex_5h"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="@dimen/widget_dial_size"
+                    android:layout_height="@dimen/widget_dial_size"
                     android:contentDescription="GPT 5h" />
 
                 <LinearLayout
@@ -336,7 +336,7 @@
                         android:maxLines="1"
                         android:text="@string/widget_5h"
                         android:textColor="#93C5FD"
-                        android:textSize="11sp"
+                        android:textSize="@dimen/widget_meta_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -349,7 +349,7 @@
                         android:maxLines="1"
                         android:text="—"
                         android:textColor="#E2E8F0"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/widget_meta_size" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -362,8 +362,8 @@
 
                 <ImageView
                     android:id="@+id/dial_codex_7d"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="@dimen/widget_dial_size"
+                    android:layout_height="@dimen/widget_dial_size"
                     android:contentDescription="GPT Weekly" />
 
                 <LinearLayout
@@ -380,7 +380,7 @@
                         android:maxLines="1"
                         android:text="@string/widget_weekly"
                         android:textColor="#93C5FD"
-                        android:textSize="11sp"
+                        android:textSize="@dimen/widget_meta_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -393,7 +393,7 @@
                         android:maxLines="1"
                         android:text="—"
                         android:textColor="#E2E8F0"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/widget_meta_size" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -413,7 +413,7 @@
             android:paddingBottom="4dp">
 
             <LinearLayout
-                android:layout_width="82dp"
+                android:layout_width="@dimen/widget_label_col"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
@@ -445,7 +445,7 @@
                         android:maxLines="1"
                         android:text="Google"
                         android:textColor="#34D399"
-                        android:textSize="12.5sp"
+                        android:textSize="@dimen/widget_agent_title"
                         android:textStyle="bold" />
 
                     <TextView
@@ -456,7 +456,7 @@
                         android:maxLines="1"
                         android:text="Antigravity"
                         android:textColor="#94A3B8"
-                        android:textSize="9sp" />
+                        android:textSize="@dimen/widget_reset_size" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -469,8 +469,8 @@
 
                 <ImageView
                     android:id="@+id/dial_google_5h"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="@dimen/widget_dial_size"
+                    android:layout_height="@dimen/widget_dial_size"
                     android:contentDescription="Google 5h" />
 
                 <LinearLayout
@@ -487,7 +487,7 @@
                         android:maxLines="1"
                         android:text="@string/widget_5h"
                         android:textColor="#6EE7B7"
-                        android:textSize="11sp"
+                        android:textSize="@dimen/widget_meta_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -500,7 +500,7 @@
                         android:maxLines="1"
                         android:text="—"
                         android:textColor="#E2E8F0"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/widget_meta_size" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -513,8 +513,8 @@
 
                 <ImageView
                     android:id="@+id/dial_google_7d"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="@dimen/widget_dial_size"
+                    android:layout_height="@dimen/widget_dial_size"
                     android:contentDescription="Google Weekly" />
 
                 <LinearLayout
@@ -531,7 +531,7 @@
                         android:maxLines="1"
                         android:text="@string/widget_weekly"
                         android:textColor="#6EE7B7"
-                        android:textSize="11sp"
+                        android:textSize="@dimen/widget_meta_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -544,7 +544,7 @@
                         android:maxLines="1"
                         android:text="—"
                         android:textColor="#E2E8F0"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/widget_meta_size" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -567,7 +567,7 @@
             android:visibility="gone">
 
             <LinearLayout
-                android:layout_width="82dp"
+                android:layout_width="@dimen/widget_label_col"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
@@ -599,7 +599,7 @@
                         android:maxLines="1"
                         android:text="Cursor"
                         android:textColor="#A78BFA"
-                        android:textSize="12.5sp"
+                        android:textSize="@dimen/widget_agent_title"
                         android:textStyle="bold" />
 
                     <TextView
@@ -610,7 +610,7 @@
                         android:maxLines="1"
                         android:text="IDE"
                         android:textColor="#94A3B8"
-                        android:textSize="9.5sp" />
+                        android:textSize="@dimen/widget_agent_sub" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -623,8 +623,8 @@
 
                 <ImageView
                     android:id="@+id/dial_cursor_5h"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="@dimen/widget_dial_size"
+                    android:layout_height="@dimen/widget_dial_size"
                     android:contentDescription="Cursor Monthly" />
 
                 <LinearLayout
@@ -641,7 +641,7 @@
                         android:maxLines="1"
                         android:text="@string/widget_monthly"
                         android:textColor="#C4B5FD"
-                        android:textSize="11sp"
+                        android:textSize="@dimen/widget_meta_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -654,7 +654,7 @@
                         android:maxLines="1"
                         android:text="—"
                         android:textColor="#E2E8F0"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/widget_meta_size" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -667,8 +667,8 @@
 
                 <ImageView
                     android:id="@+id/dial_cursor_7d"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="@dimen/widget_dial_size"
+                    android:layout_height="@dimen/widget_dial_size"
                     android:contentDescription="Cursor Requests" />
 
                 <LinearLayout
@@ -685,7 +685,7 @@
                         android:maxLines="1"
                         android:text="@string/widget_requests"
                         android:textColor="#C4B5FD"
-                        android:textSize="11sp"
+                        android:textSize="@dimen/widget_meta_size"
                         android:textStyle="bold" />
 
                     <TextView
@@ -698,7 +698,7 @@
                         android:maxLines="1"
                         android:text="—"
                         android:textColor="#E2E8F0"
-                        android:textSize="11sp" />
+                        android:textSize="@dimen/widget_meta_size" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

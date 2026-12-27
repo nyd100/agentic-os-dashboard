@@ -569,10 +569,26 @@ async function main() {
     providersRaw = provAns || "detected";
 
     if (mode === "cloud") {
-      const emailAns = await promptLine(
-        `Allowed Google email(s) for OAuth login${emailRaw ? ` [${emailRaw}]` : ""}: `
-      );
-      if (emailAns) emailRaw = emailAns;
+      const hasValidEmail = (raw) => {
+        try {
+          return validateEmails(raw).length > 0;
+        } catch {
+          return false;
+        }
+      };
+      while (!hasValidEmail(emailRaw)) {
+        const emailAns = await promptLine(
+          `Allowed Google email(s) for OAuth login (required for cloud deploy)${emailRaw ? ` [${emailRaw}]` : ""}: `
+        );
+        if (emailAns) {
+          try {
+            validateEmails(emailAns);
+            emailRaw = emailAns;
+          } catch (err) {
+            console.log(`  ${err.message}`);
+          }
+        }
+      }
       const intAns = await promptLine(`Background sync interval in minutes [${intervalMin}]: `);
       if (intAns) intervalMin = Math.max(5, Math.min(120, Number(intAns) || 15));
     }

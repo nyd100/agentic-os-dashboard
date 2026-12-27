@@ -193,6 +193,20 @@ class AgenticBarsWidgetProvider : AppWidgetProvider() {
         refreshAllWidgets(context)
     }
 
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val cached = lastData ?: QuotaFetcher.loadCached(context)
+        if (cached != null) {
+            lastData = cached
+            applyDataToAllWidgets(context, cached)
+        }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {

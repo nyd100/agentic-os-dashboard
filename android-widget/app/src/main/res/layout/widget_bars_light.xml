@@ -28,7 +28,7 @@
             android:maxLines="1"
             android:text="AGENTIC OS"
             android:textColor="#0F172A"
-            android:textSize="12sp"
+            android:textSize="@dimen/bars_title_size"
             android:textStyle="bold" />
 
         <TextView
@@ -127,15 +127,15 @@
             android:paddingBottom="3dp">
 
             <LinearLayout
-                android:layout_width="90dp"
+                android:layout_width="@dimen/bars_label_col"
                 android:layout_height="match_parent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingEnd="4dp">
 
                 <FrameLayout
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
+                    android:layout_width="@dimen/bars_badge_size"
+                    android:layout_height="@dimen/bars_badge_size"
                     android:background="@drawable/ic_badge_claude_bg"
                     android:padding="5dp">
 
@@ -161,7 +161,7 @@
                     android:paddingBottom="3dp"
                     android:text="Claude\nCode"
                     android:textColor="#0F172A"
-                    android:textSize="9sp"
+                    android:textSize="@dimen/bars_pill_text"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -230,7 +230,7 @@
                     android:maxLines="1"
                     android:text="איפוס: —"
                     android:textColor="#334155"
-                    android:textSize="9sp" />
+                    android:textSize="@dimen/bars_pill_text" />
             </LinearLayout>
 
             <!-- WEEKLY Sub-Card -->
@@ -297,7 +297,7 @@
                     android:maxLines="1"
                     android:text="איפוס: —"
                     android:textColor="#334155"
-                    android:textSize="9sp" />
+                    android:textSize="@dimen/bars_pill_text" />
             </LinearLayout>
         </LinearLayout>
 
@@ -317,15 +317,15 @@
             android:paddingBottom="3dp">
 
             <LinearLayout
-                android:layout_width="90dp"
+                android:layout_width="@dimen/bars_label_col"
                 android:layout_height="match_parent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingEnd="4dp">
 
                 <FrameLayout
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
+                    android:layout_width="@dimen/bars_badge_size"
+                    android:layout_height="@dimen/bars_badge_size"
                     android:background="@drawable/ic_badge_codex_bg"
                     android:padding="5dp">
 
@@ -351,7 +351,7 @@
                     android:paddingBottom="3dp"
                     android:text="GPT\nCodex"
                     android:textColor="#0F172A"
-                    android:textSize="9sp"
+                    android:textSize="@dimen/bars_pill_text"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -419,7 +419,7 @@
                     android:maxLines="1"
                     android:text="איפוס: —"
                     android:textColor="#334155"
-                    android:textSize="9sp" />
+                    android:textSize="@dimen/bars_pill_text" />
             </LinearLayout>
 
             <LinearLayout
@@ -485,7 +485,7 @@
                     android:maxLines="1"
                     android:text="איפוס: —"
                     android:textColor="#334155"
-                    android:textSize="9sp" />
+                    android:textSize="@dimen/bars_pill_text" />
             </LinearLayout>
         </LinearLayout>
 
@@ -504,15 +504,15 @@
             android:paddingBottom="3dp">
 
             <LinearLayout
-                android:layout_width="90dp"
+                android:layout_width="@dimen/bars_label_col"
                 android:layout_height="match_parent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingEnd="4dp">
 
                 <FrameLayout
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
+                    android:layout_width="@dimen/bars_badge_size"
+                    android:layout_height="@dimen/bars_badge_size"
                     android:background="@drawable/ic_badge_google_bg"
                     android:padding="5dp">
 
@@ -606,7 +606,7 @@
                     android:maxLines="1"
                     android:text="איפוס: —"
                     android:textColor="#334155"
-                    android:textSize="9sp" />
+                    android:textSize="@dimen/bars_pill_text" />
             </LinearLayout>
 
             <LinearLayout
@@ -672,7 +672,7 @@
                     android:maxLines="1"
                     android:text="—"
                     android:textColor="#334155"
-                    android:textSize="9sp" />
+                    android:textSize="@dimen/bars_pill_text" />
             </LinearLayout>
         </LinearLayout>
 
@@ -694,15 +694,15 @@
             android:visibility="gone">
 
             <LinearLayout
-                android:layout_width="90dp"
+                android:layout_width="@dimen/bars_label_col"
                 android:layout_height="match_parent"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingEnd="4dp">
 
                 <FrameLayout
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
+                    android:layout_width="@dimen/bars_badge_size"
+                    android:layout_height="@dimen/bars_badge_size"
                     android:background="@drawable/ic_badge_cursor_bg"
                     android:padding="5dp">
 
@@ -728,7 +728,7 @@
                     android:paddingBottom="3dp"
                     android:text="Cursor\nIDE"
                     android:textColor="#0F172A"
-                    android:textSize="9sp"
+                    android:textSize="@dimen/bars_pill_text"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -795,7 +795,7 @@
                     android:maxLines="1"
                     android:text="—"
                     android:textColor="#334155"
-                    android:textSize="9sp" />
+                    android:textSize="@dimen/bars_pill_text" />
             </LinearLayout>
 
             <LinearLayout
@@ -860,7 +860,7 @@
                     android:maxLines="1"
                     android:text="—"
                     android:textColor="#334155"
-                    android:textSize="9sp" />
+                    android:textSize="@dimen/bars_pill_text" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

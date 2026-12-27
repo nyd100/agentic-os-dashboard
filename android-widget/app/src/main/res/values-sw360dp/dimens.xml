@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standard Android phones (360dp-399dp: Pixel, Galaxy S/A, OnePlus, Xiaomi) -->
+<resources>
+    <dimen name="widget_pad_h">9dp</dimen>
+    <dimen name="widget_pad_v">8dp</dimen>
+    <dimen name="widget_title_size">12sp</dimen>
+    <dimen name="widget_meta_size">10.5sp</dimen>
+    <dimen name="widget_btn_size">24dp</dimen>
+    <dimen name="widget_label_col">74dp</dimen>
+    <dimen name="widget_dial_size">42dp</dimen>
+    <dimen name="widget_agent_title">11.5sp</dimen>
+    <dimen name="widget_agent_sub">9sp</dimen>
+    <dimen name="widget_reset_size">9sp</dimen>
+
+    <dimen name="bars_label_col">82dp</dimen>
+    <dimen name="bars_badge_size">24dp</dimen>
+    <dimen name="bars_title_size">11.5sp</dimen>
+    <dimen name="bars_pct_size">12sp</dimen>
+    <dimen name="bars_reset_size">8.5sp</dimen>
+    <dimen name="bars_pill_text">8.5sp</dimen>
+</resources>
