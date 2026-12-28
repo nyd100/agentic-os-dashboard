@@ -1,3 +1,4 @@
+import dns from "node:dns/promises";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,6 +37,62 @@ loadEnvFile(path.join(projectRoot, ".env"));
 const syncUrl = process.env.DASHBOARD_SYNC_URL;
 const syncSecret = process.env.SYNC_SECRET;
 
+async function waitForDns(hostname, delaysMs = [0, 3000, 5000, 7000, 7000, 8000]) {
+  for (let i = 0; i < delaysMs.length; i++) {
+    if (delaysMs[i] > 0) await new Promise((r) => setTimeout(r, delaysMs[i]));
+    try {
+      await dns.lookup(hostname);
+      return true;
+    } catch {
+      // network/DNS still coming up (e.g. wake from sleep)
+    }
+  }
+  return false;
+}
+
+async function fetchWithRetry(url, options, { attempts = 3, baseDelayMs = 3000, timeoutMs = 20000 } = {}) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (res.status >= 500 && i < attempts - 1) {
+        await new Promise((r) => setTimeout(r, baseDelayMs * (i + 1)));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (i < attempts - 1) {
+        await new Promise((r) => setTimeout(r, baseDelayMs * (i + 1)));
+      }
+    }
+  }
+  throw lastErr;
+}
+
+let endpoint = null;
+let parsedEndpoint = null;
+let isLocalHost = false;
+if (syncUrl && syncSecret) {
+  endpoint = syncUrl.replace(/\/+$/, "") + "/api/usage";
+  parsedEndpoint = new URL(endpoint);
+  isLocalHost = ["localhost", "127.0.0.1"].includes(parsedEndpoint.hostname);
+  if (parsedEndpoint.protocol !== "https:" && !isLocalHost) {
+    console.error("[sync] Refusing to push SYNC_SECRET over non-HTTPS remote URL:", endpoint);
+    process.exit(1);
+  }
+  if (!isLocalHost) {
+    const ready = await waitForDns(parsedEndpoint.hostname);
+    if (!ready) {
+      console.log(`[sync] Offline (DNS unavailable for ${parsedEndpoint.hostname}) — skipping run cleanly.`);
+      process.exit(0);
+    }
+  }
+}
+
 const snapshot = await collectAll("sync");
 
 // Always save local cache too so localhost dashboard stays instant
@@ -46,32 +103,28 @@ try {
   console.error("[sync] Failed to write local cache:", err.message);
 }
 
-if (!syncUrl || !syncSecret) {
+if (!endpoint || !syncSecret) {
   console.error(
     "[sync] Missing DASHBOARD_SYNC_URL or SYNC_SECRET in .env.local — saved local cache only."
   );
   process.exit(1);
 }
 
-const endpoint = syncUrl.replace(/\/+$/, "") + "/api/usage";
-const parsedEndpoint = new URL(endpoint);
-const isLocalHost = ["localhost", "127.0.0.1"].includes(parsedEndpoint.hostname);
-if (parsedEndpoint.protocol !== "https:" && !isLocalHost) {
-  console.error("[sync] Refusing to push SYNC_SECRET over non-HTTPS remote URL:", endpoint);
-  process.exit(1);
-}
 console.log(`[sync] Pushing snapshot (${snapshot.updatedAt}) to ${endpoint} ...`);
 
-const res = await fetch(endpoint, {
-  method: "POST",
-  redirect: "error",
-  headers: {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${syncSecret}`,
+const res = await fetchWithRetry(
+  endpoint,
+  {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${syncSecret}`,
+    },
+    body: JSON.stringify(snapshot),
   },
-  body: JSON.stringify(snapshot),
-  signal: AbortSignal.timeout(20000),
-});
+  { attempts: 3, baseDelayMs: 3000, timeoutMs: 20000 }
+);
 
 if (!res.ok) {
   const text = await res.text().catch(() => "");
@@ -100,16 +153,19 @@ if (!process.argv.includes("--no-history")) {
     const historyPayload = await indexLocalHistory({ snapshot, projectRoot });
     if (historyPayload) {
       const historyEndpoint = syncUrl.replace(/\/+$/, "") + "/api/history";
-      const hRes = await fetch(historyEndpoint, {
-        method: "POST",
-        redirect: "error",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${syncSecret}`,
+      const hRes = await fetchWithRetry(
+        historyEndpoint,
+        {
+          method: "POST",
+          redirect: "error",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${syncSecret}`,
+          },
+          body: JSON.stringify(historyPayload),
         },
-        body: JSON.stringify(historyPayload),
-        signal: AbortSignal.timeout(25000),
-      });
+        { attempts: 3, baseDelayMs: 3000, timeoutMs: 25000 }
+      );
       if (hRes.ok) {
         const hJson = await hRes.json().catch(() => ({}));
         console.log(
