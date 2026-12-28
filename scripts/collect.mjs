@@ -560,6 +560,30 @@ export async function collectClaudeQuota() {
   }
 }
 
+const CODEX_CACHE_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  ".codex-quota-cache.json"
+);
+const CODEX_CACHE_MAX_STALE_MS = 2 * 60 * 60 * 1000; // 2 hours fallback for transient RPC timeouts
+
+function readCodexCache() {
+  try {
+    if (!fs.existsSync(CODEX_CACHE_PATH)) return null;
+    return JSON.parse(fs.readFileSync(CODEX_CACHE_PATH, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function writeCodexCache(data) {
+  try {
+    fs.writeFileSync(CODEX_CACHE_PATH, JSON.stringify(data), "utf8");
+  } catch {
+    // non-fatal
+  }
+}
+
 function locateCodexNativeExe() {
   const appData = process.env.APPDATA || "";
   const nativePath = path.join(
@@ -577,6 +601,19 @@ function locateCodexNativeExe() {
     "codex.exe"
   );
   if (fs.existsSync(nativePath)) return nativePath;
+
+  const hoistedPath = path.join(
+    appData,
+    "npm",
+    "node_modules",
+    "@openai",
+    "codex-win32-x64",
+    "vendor",
+    "x86_64-pc-windows-msvc",
+    "bin",
+    "codex.exe"
+  );
+  if (fs.existsSync(hoistedPath)) return hoistedPath;
 
   const pkgDir = path.join(appData, "npm", "node_modules", "@openai", "codex");
   const found = findFileRecursive(pkgDir, ["codex.exe"], 6);
@@ -600,7 +637,7 @@ function parseCodexBucket(bucket, fallbackLabel) {
   return makeBucketFromUsed(usedPercent, resetsAt, label);
 }
 
-async function queryCodexAppServer() {
+async function queryCodexAppServer(timeoutMs = 35000) {
   const codexBin = locateCodexNativeExe();
   if (!codexBin) {
     throw new Error("codex CLI not found");
@@ -656,10 +693,16 @@ async function queryCodexAppServer() {
 
     const timer = setTimeout(() => {
       finish(new Error(`codex app-server timed out (${stderrBuf.slice(0, 160)})`));
-    }, 20000);
+    }, timeoutMs);
+
+    child.stdin.on("error", () => {});
 
     const send = (obj) => {
-      child.stdin.write(JSON.stringify(obj) + "\n");
+      try {
+        child.stdin.write(JSON.stringify(obj) + "\n");
+      } catch {
+        // ignore EPIPE if process exited early
+      }
     };
 
     child.stdout.on("data", (chunk) => {
@@ -713,17 +756,32 @@ async function queryCodexAppServer() {
         clientInfo: {
           name: "agentic-os-dashboard",
           title: "Agentic OS Dashboard",
-          version: "2.0.0",
+          version: "2.4.0",
         },
+        capabilities: {},
       },
     });
   });
 }
 
+async function queryCodexAppServerWithRetry() {
+  try {
+    return await queryCodexAppServer(35000);
+  } catch (firstErr) {
+    const msg = firstErr?.message || "";
+    if (/not found|auth|login|unauthenticated|401/i.test(msg)) {
+      throw firstErr;
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+    return await queryCodexAppServer(35000);
+  }
+}
+
 export async function collectCodexQuota() {
   const now = new Date().toISOString();
+  const cached = readCodexCache();
   try {
-    const rpc = await queryCodexAppServer();
+    const rpc = await queryCodexAppServerWithRetry();
     if (rpc.rateLimits?.error) {
       const msg = rpc.rateLimits.error.message || JSON.stringify(rpc.rateLimits.error);
       const isAuth = /auth|login|unauthenticated|401/i.test(msg);
@@ -793,7 +851,7 @@ export async function collectCodexQuota() {
     const codexUnlimited = Boolean(rl?.credits?.unlimited);
     const codexHasCredits = Boolean(rl?.credits?.hasCredits || codexBalNum > 0 || codexUnlimited);
 
-    return {
+    const okSnapshot = {
       provider: "codex",
       name: "OpenAI Codex",
       status: "ok",
@@ -823,7 +881,18 @@ export async function collectCodexQuota() {
       },
       fetchedAt: now,
     };
+    writeCodexCache({
+      snapshot: okSnapshot,
+      fetchedAtMs: Date.now(),
+    });
+    return okSnapshot;
   } catch (err) {
+    if (
+      cached?.snapshot?.status === "ok" &&
+      Date.now() - Number(cached.fetchedAtMs || 0) < CODEX_CACHE_MAX_STALE_MS
+    ) {
+      return cached.snapshot;
+    }
     return {
       provider: "codex",
       name: "OpenAI Codex",
