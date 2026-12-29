@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import dns from "node:dns/promises";
 import fs from "node:fs";
 import path from "node:path";
@@ -58,7 +59,7 @@ async function fetchWithRetry(url, options, { attempts = 3, baseDelayMs = 3000, 
         ...options,
         signal: AbortSignal.timeout(timeoutMs),
       });
-      if (res.status >= 500 && i < attempts - 1) {
+      if ((res.status === 502 || res.status === 504) && i < attempts - 1) {
         await new Promise((r) => setTimeout(r, baseDelayMs * (i + 1)));
         continue;
       }
@@ -127,8 +128,12 @@ const res = await fetchWithRetry(
 );
 
 if (!res.ok) {
-  const text = await res.text().catch(() => "");
-  console.error(`[sync] Push failed: HTTP ${res.status} ${text.slice(0, 300)}`);
+  if (res.status === 503) {
+    console.error("[sync] Storage unavailable (HTTP 503) — aborting cleanly.");
+  } else {
+    const text = await res.text().catch(() => "");
+    console.error(`[sync] Push failed: HTTP ${res.status} ${text.slice(0, 300)}`);
+  }
   process.exit(1);
 }
 
@@ -147,32 +152,77 @@ try {
   console.error("[sync] Alert dispatch error (non-fatal):", err.message);
 }
 
-// Incremental Local History Lake indexing + separate cloud push (non-fatal)
+// Incremental Local History Lake indexing + separate cloud push (at most once every 6 hours & only if changed)
+const HISTORY_PUSH_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const historyStatePath = path.join(projectRoot, ".history-sync-state.json");
+
+function readHistorySyncState() {
+  try {
+    if (!fs.existsSync(historyStatePath)) return {};
+    const parsed = JSON.parse(fs.readFileSync(historyStatePath, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeHistorySyncState(state) {
+  try {
+    fs.writeFileSync(historyStatePath, JSON.stringify(state, null, 2), "utf8");
+  } catch {
+    // non-fatal
+  }
+}
+
 if (!process.argv.includes("--no-history")) {
   try {
-    const historyPayload = await indexLocalHistory({ snapshot, projectRoot });
-    if (historyPayload) {
-      const historyEndpoint = syncUrl.replace(/\/+$/, "") + "/api/history";
-      const hRes = await fetchWithRetry(
-        historyEndpoint,
-        {
-          method: "POST",
-          redirect: "error",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${syncSecret}`,
-          },
-          body: JSON.stringify(historyPayload),
-        },
-        { attempts: 3, baseDelayMs: 3000, timeoutMs: 25000 }
-      );
-      if (hRes.ok) {
-        const hJson = await hRes.json().catch(() => ({}));
-        console.log(
-          `[sync] History Lake synced! indexed=${hJson.totalIndexedSessions ?? historyPayload.totalIndexedSessions} | days=${hJson.dailyRollupsCount ?? historyPayload.dailyRollups.length}`
-        );
-      } else {
-        console.error(`[sync] History Lake push skipped (HTTP ${hRes.status}).`);
+    const forceHistory = process.argv.includes("--force-history");
+    const prevState = readHistorySyncState();
+    const lastMs = prevState.lastPushedAt ? new Date(prevState.lastPushedAt).getTime() : 0;
+    const elapsedMs = lastMs > 0 && !Number.isNaN(lastMs) ? Date.now() - lastMs : Infinity;
+
+    if (!forceHistory && elapsedMs < HISTORY_PUSH_INTERVAL_MS) {
+      const hrsAgo = (elapsedMs / 3_600_000).toFixed(1);
+      console.log(`[sync] History Lake push skipped (last synced ${hrsAgo}h ago; 6h interval).`);
+    } else {
+      const historyPayload = await indexLocalHistory({ snapshot, projectRoot });
+      if (historyPayload) {
+        const { updatedAt: _u, ...comparable } = historyPayload;
+        const hash = crypto
+          .createHash("sha256")
+          .update(JSON.stringify(comparable))
+          .digest("hex");
+
+        if (!forceHistory && prevState.hash && prevState.hash === hash) {
+          console.log("[sync] History Lake unchanged apart from updatedAt — skipping push.");
+          writeHistorySyncState({ lastPushedAt: new Date().toISOString(), hash });
+        } else {
+          const historyEndpoint = syncUrl.replace(/\/+$/, "") + "/api/history";
+          const hRes = await fetchWithRetry(
+            historyEndpoint,
+            {
+              method: "POST",
+              redirect: "error",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${syncSecret}`,
+              },
+              body: JSON.stringify(historyPayload),
+            },
+            { attempts: 3, baseDelayMs: 3000, timeoutMs: 25000 }
+          );
+          if (hRes.ok) {
+            writeHistorySyncState({ lastPushedAt: new Date().toISOString(), hash });
+            const hJson = await hRes.json().catch(() => ({}));
+            console.log(
+              `[sync] History Lake synced! indexed=${hJson.totalIndexedSessions ?? historyPayload.totalIndexedSessions} | days=${hJson.dailyRollupsCount ?? historyPayload.dailyRollups.length}`
+            );
+          } else if (hRes.status === 503) {
+            console.error("[sync] History Lake push skipped — storage unavailable (HTTP 503).");
+          } else {
+            console.error(`[sync] History Lake push skipped (HTTP ${hRes.status}).`);
+          }
+        }
       }
     }
   } catch (err) {

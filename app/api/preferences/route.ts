@@ -5,7 +5,7 @@ import {
   verifySessionToken,
 } from "@/lib/auth";
 import { isValidProviderId } from "@/lib/config";
-import { readPreferences, writePreferences } from "@/lib/storage";
+import { isStorageError, readPreferences, writePreferences } from "@/lib/storage";
 import type { ProviderId, UserPreferences } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -45,8 +45,17 @@ export async function GET(req: NextRequest) {
       }
     );
   } catch (err) {
+    if (isStorageError(err)) {
+      return NextResponse.json(
+        { error: "Storage unavailable" },
+        { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    }
     console.error("[api/preferences] GET failed:", err);
-    return NextResponse.json({ error: "Failed to load preferences" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to load preferences" },
+      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   }
 }
 
@@ -101,7 +110,16 @@ export async function POST(req: NextRequest) {
       }
     );
   } catch (err) {
+    if (isStorageError(err)) {
+      return NextResponse.json(
+        { error: "Storage unavailable" },
+        { status: 503, headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    }
     console.error("[api/preferences] POST failed:", err);
-    return NextResponse.json({ error: "Failed to save preferences" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to save preferences" },
+      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   }
 }

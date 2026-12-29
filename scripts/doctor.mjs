@@ -130,6 +130,11 @@ if (!env.exists) {
   if (env.vals.has("DASHBOARD_SYNC_URL")) ok(`DASHBOARD_SYNC_URL = ${env.vals.get("DASHBOARD_SYNC_URL")}`);
   else warn("DASHBOARD_SYNC_URL not set (local-only mode)");
   if (env.vals.has("ENABLED_PROVIDERS")) ok(`ENABLED_PROVIDERS = ${env.vals.get("ENABLED_PROVIDERS")}`);
+  const hasRedis =
+    (env.keys.has("KV_REST_API_URL") && env.keys.has("KV_REST_API_TOKEN")) ||
+    (env.keys.has("UPSTASH_REDIS_REST_URL") && env.keys.has("UPSTASH_REDIS_REST_TOKEN"));
+  if (hasRedis) ok("Upstash Redis REST env vars present locally");
+  else console.log("  [ ] Upstash Redis REST vars not in .env.local (optional locally; required on Vercel)");
 }
 
 console.log("\nCloud & Sync:");

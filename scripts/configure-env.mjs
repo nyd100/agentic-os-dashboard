@@ -51,7 +51,7 @@ const defaultLocale = (
 const enabledProviders = (
   process.env.ENABLED_PROVIDERS ||
   getExisting("ENABLED_PROVIDERS") ||
-  "claude,codex,antigravity,cursor"
+  "claude,codex,antigravity"
 ).trim();
 
 const syncSecret = getExisting("SYNC_SECRET") || crypto.randomBytes(32).toString("hex");

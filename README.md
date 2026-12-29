@@ -2,7 +2,7 @@
 
 A self-hosted, **zero-RCE** control plane for monitoring usage quotas, active agent sessions, Kanban workflows, subagent architectures, MCP servers, and ROI analytics across **Claude Code**, **OpenAI Codex**, **Google Antigravity**, and **Cursor IDE** — accessible from any desktop or mobile device via **Vercel** and protected by **fail-closed Google OAuth 2.0**, plus an optional **Android companion app** with dual home-screen widgets.
 
-> **Read-only & Push-Only by design.** Your local machine collects telemetry and *pushes* sanitized snapshots outbound to Vercel Private Blob. The web dashboard and Android widgets have **zero ability** to execute commands, access your filesystem, or send prompts to your local agents.
+> **Read-only & Push-Only by design.** Your local machine collects telemetry and *pushes* sanitized snapshots outbound to Upstash Redis on Vercel. The web dashboard and Android widgets have **zero ability** to execute commands, access your filesystem, or send prompts to your local agents.
 >
 > **🚀 Ready to set up your own instance?** Run `npm run setup` or follow the complete step-by-step **[INSTALL.md](INSTALL.md)** guide.
 
@@ -64,12 +64,12 @@ flowchart LR
 
   subgraph Cloud["Vercel (Private & Read-Only)"]
     API["POST /api/usage\n(Bearer SYNC_SECRET)"]
-    BLOB[("Vercel Private Blob\nagentic-os-snapshot.json")]
+    REDIS[("Upstash Redis\nagentic-os:*")]
     WEB["Next.js Dashboard\n(Google OAuth Allowlist)"]
     WAPI["GET /api/widget\n(Bearer WIDGET_TOKEN)"]
-    API --> BLOB
-    BLOB --> WEB
-    BLOB --> WAPI
+    API --> REDIS
+    REDIS --> WEB
+    REDIS --> WAPI
   end
 
   subgraph Clients["Your Devices"]
@@ -89,7 +89,7 @@ flowchart LR
 | Requirement | Purpose | Cost / Notes |
 | --- | --- | --- |
 | **Node.js 20+** (22+ recommended for built-in `node:sqlite`) | Runs the Next.js app, setup wizard, and local telemetry collector. | Free |
-| **Vercel Account + Private Blob Store** | Hosts the cloud dashboard and stores the latest snapshot (`agentic-os-snapshot.json`) in **private** storage. | Free Hobby tier works |
+| **Vercel Account + Upstash Redis** | Hosts the cloud dashboard and stores snapshots, history, alert acks, and preferences under `agentic-os:*` keys. | Free tier (500K cmds / 10 GB/mo) |
 | **Google Cloud Console Account** | Creates an OAuth 2.0 Web Application client to protect the dashboard with Google Sign-In. | Free (no billing required) |
 | **1–4 Supported AI Tools** (pick any subset): | | |
 | — **Claude Code** | Reads 5h & weekly OAuth usage + local JSONL sessions (`claude auth login`). Automatically refreshes expired 8-hour tokens via `claude auth status`. | Existing subscription |
@@ -102,7 +102,7 @@ flowchart LR
 
 ## Quick Start (30 Seconds)
 
-> For the complete step-by-step walkthrough (Vercel Private Blob, Google OAuth 2.0, background sync, Android APK + TWA, and troubleshooting), see **[INSTALL.md](INSTALL.md)**.
+> For the complete step-by-step walkthrough (Vercel + Upstash Redis, Google OAuth 2.0, background sync, Android APK + TWA, and troubleshooting), see **[INSTALL.md](INSTALL.md)**.
 
 ### Option A — One-Line Auto-Installer (Easiest)
 
@@ -163,7 +163,7 @@ This writes two **gitignored** local files:
 
 ---
 
-## Deploying to Vercel + Private Blob
+## Deploying to Vercel + Upstash Redis
 
 1. **Install Vercel CLI & link your project:**
    ```bash
@@ -171,9 +171,9 @@ This writes two **gitignored** local files:
    vercel login
    vercel link
    ```
-2. **Create a Private Vercel Blob store:**
-   - In the Vercel Dashboard, open your project → **Storage** → **Create Database** → **Blob**.
-   - **Important:** Choose **Private** access (never Public). Vercel will automatically attach `BLOB_READ_WRITE_TOKEN`.
+2. **Connect Upstash Redis:**
+   - In the Vercel Dashboard, open your project → **Storage** → **Browse Marketplace** → **Upstash → Upstash Redis**.
+   - Vercel automatically attaches `KV_REST_API_URL` and `KV_REST_API_TOKEN` (server-side only; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are also supported).
 3. **Push your environment variables from `.env.local` to Vercel:**
    ```bash
    node scripts/configure-env.mjs
@@ -328,9 +328,15 @@ Replace `"REPLACE_WITH_YOUR_APK_SHA256_FINGERPRINT"` in `public/.well-known/asse
 
 ---
 
+## What's New in v2.5.0
+
+- **Upstash Redis Cloud Storage (`agentic-os:*` keys)** — replaced `@vercel/blob` completely with `@upstash/redis` (`KV_REST_API_URL` / `KV_REST_API_TOKEN` or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`), keeping local JSON fallback for dev. Returns explicit `503 Storage unavailable` on failure without overwriting saved data or retrying in a loop.
+- **ETag Metadata Fast-Path** — separate tiny `:updatedAt` keys let `GET /api/usage`, `GET /api/history`, and `GET /api/widget` return `304` after checking only the timestamp key (single `MGET` for widgets), slashing Redis bandwidth drastically.
+- **Reduced Polling & History Sync Throttling** — dashboard polls every **5 minutes** only while the tab is visible (plus instant refresh on focus), and `scripts/sync.mjs` pushes History Lake at most once every **6 hours** and only when its content hash (excluding `updatedAt`) changed.
+
 ## What's New in v2.4.0
 
-- **Settings Screen (`System → Settings` & header gear button)** — toggle which AI tools (`Claude Code`, `OpenAI Codex`, `Google Antigravity`, `Cursor IDE`, `Gemini CLI`, `OpenCode`) appear across Overview, Kanban, Activity Feed, Analytics, Config Explorer, Attention Inbox, and Android home-screen widgets. Preferences sync securely across devices via `/api/preferences` (OAuth-protected, Private Blob, composite widget `ETag`).
+- **Settings Screen (`System → Settings` & header gear button)** — toggle which AI tools (`Claude Code`, `OpenAI Codex`, `Google Antigravity`, `Cursor IDE`, `Gemini CLI`, `OpenCode`) appear across Overview, Kanban, Activity Feed, Analytics, Config Explorer, Attention Inbox, and Android home-screen widgets. Preferences sync securely across devices via `/api/preferences` (OAuth-protected, Upstash Redis, composite widget `ETag`).
 - **Opt-In Cursor Defaults** — `claude`, `codex`, and `antigravity` are now the clean default set; Cursor (along with Gemini CLI and OpenCode) is only collected and displayed when explicitly selected during `npm run setup`, configured in `ENABLED_PROVIDERS`, or enabled in Settings.
 - **Zero-RCE Preserved** — includes a copy-ready `ENABLED_PROVIDERS=...` helper snippet for updating local collection safely without exposing remote command execution.
 
@@ -345,7 +351,7 @@ Replace `"REPLACE_WITH_YOUR_APK_SHA256_FINGERPRINT"` in `public/.well-known/asse
 
 ## What's New in v2.1.0
 
-- **Cross-Device Alert Ack Sync (`/api/attention-ack`)** — reading or marking alerts handled on the web dashboard syncs securely to Private Blob and updates `/api/widget`'s `attentionCount` (with composite `ETag`), clearing the Android widget badge automatically **without rebuilding the APK**.
+- **Cross-Device Alert Ack Sync (`/api/attention-ack`)** — reading or marking alerts handled on the web dashboard syncs securely to Upstash Redis and updates `/api/widget`'s `attentionCount` (with composite `ETag`), clearing the Android widget badge automatically **without rebuilding the APK**.
 - **One-Line Auto-Installer & Express Mode** — `install.ps1` (Windows) and `install.sh` (macOS/Linux), 2-path setup menu (30s Quick Local vs. Full Cloud with `npx vercel` fallback, auto URL detection, auto-copy OAuth Redirect URI, browser auto-open), plus zero-question `npm run setup -- --express`.
 - **Setup & Health Doctor (`npm run doctor`)** — checks Node.js, detected AI tools, `.env.local` keys (zero secrets printed), Vercel link, background sync schedule, and local caches.
 

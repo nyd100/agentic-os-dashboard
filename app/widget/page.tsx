@@ -104,6 +104,9 @@ function WidgetInner() {
       if (token) headers["Authorization"] = `Bearer ${token}`;
       const res = await fetch("/api/widget", { cache: "no-store", headers });
       if (!res.ok) {
+        if (res.status === 503) {
+          throw new Error(t.storageUnavailable);
+        }
         throw new Error(res.status === 401 ? t.widgetTokenInvalid : `HTTP ${res.status}`);
       }
       setData((await res.json()) as WidgetPayload);

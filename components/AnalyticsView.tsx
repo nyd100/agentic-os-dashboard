@@ -61,6 +61,7 @@ export default function AnalyticsView({
   const [range, setRange] = useState<TimeRange>("all");
   const [history, setHistory] = useState<HistoryLakePayload | null>(null);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const historyEtagRef = useRef<string | null>(null);
 
   // Fetch Local History Lake once and share with HistoryLakeSection
@@ -72,17 +73,29 @@ export default function AnalyticsView({
         if (historyEtagRef.current) headers["If-None-Match"] = historyEtagRef.current;
         const res = await fetch("/api/history", { headers, cache: "no-store" });
         if (res.status === 304) {
-          if (active) setHistoryLoading(false);
+          if (active) {
+            setHistoryError(null);
+            setHistoryLoading(false);
+          }
+          return;
+        }
+        if (res.status === 503) {
+          if (active) setHistoryError(t.storageUnavailable);
           return;
         }
         if (res.ok) {
           const etag = res.headers.get("etag");
           if (etag) historyEtagRef.current = etag;
           const json = (await res.json()) as { history: HistoryLakePayload | null };
-          if (active) setHistory(json.history ?? null);
+          if (active) {
+            setHistory(json.history ?? null);
+            setHistoryError(null);
+          }
+        } else if (active) {
+          setHistoryError(t.loadingError);
         }
       } catch {
-        // non-fatal
+        if (active) setHistoryError(t.loadingError);
       } finally {
         if (active) setHistoryLoading(false);
       }
@@ -91,7 +104,7 @@ export default function AnalyticsView({
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   const isHistoryRange = range === "30d" || range === "90d" || range === "365d" || range === "all";
 
@@ -1033,6 +1046,7 @@ export default function AnalyticsView({
       <HistoryLakeSection
         history={history}
         loading={historyLoading}
+        error={historyError}
         enabledProviders={activeProviders}
       />
     </div>

@@ -549,7 +549,7 @@ async function main() {
 
     console.log("\nChoose setup mode:");
     console.log("  [1] Quick Local (30 sec — auto-detect, scan & open locally, no cloud needed)");
-    console.log("  [2] Full Cloud Setup (Vercel + Private Blob + Google OAuth + Auto-Sync)");
+    console.log("  [2] Full Cloud Setup (Vercel + Upstash Redis + Google OAuth + Auto-Sync)");
     const modeAns = await promptLine("\nSelect [1/2] [1]: ");
     mode = modeAns === "2" ? "cloud" : "local";
 
@@ -649,7 +649,7 @@ async function main() {
 
   // FULL CLOUD MODE (uses npx vercel automatically if not installed globally)
   const vb = vercelBin(detected);
-  console.log("\n--- Cloud Step 1 / 3: Vercel Deploy & Private Blob ---");
+  console.log("\n--- Cloud Step 1 / 3: Vercel Deploy & Upstash Redis ---");
   let vercelLinked = fs.existsSync(path.join(projectRoot, ".vercel", "project.json"));
   if (!vercelLinked) {
     const doLogin = await promptLine("Sign in to Vercel (`vercel login`)? [Y/n]: ");
@@ -662,9 +662,9 @@ async function main() {
   }
 
   if (vercelLinked) {
-    const openBlob = await promptLine("Open Vercel Dashboard to create a PRIVATE Blob store (required once)? [Y/n]: ");
-    if (isYes(openBlob, true)) openInBrowser("https://vercel.com/dashboard");
-    await promptLine("Press Enter after creating your PRIVATE Blob store (NEVER Public): ");
+    const openRedis = await promptLine("Open Vercel Dashboard to connect Upstash Redis (Storage -> Marketplace, required once)? [Y/n]: ");
+    if (isYes(openRedis, true)) openInBrowser("https://vercel.com/dashboard");
+    await promptLine("Press Enter after connecting Upstash Redis (auto-adds KV_REST_API_URL & KV_REST_API_TOKEN): ");
 
     console.log("Pushing environment variables securely to Vercel...");
     runInteractiveCmd("node", [path.join(projectRoot, "scripts", "configure-env.mjs")]);

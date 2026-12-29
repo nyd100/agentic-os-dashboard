@@ -410,6 +410,8 @@ export interface Dictionary {
   settingsStatusConnected: string;
   settingsStatusSignedOut: string;
   settingsStatusNotSynced: string;
+  storageUnavailable: string;
+  storageUnavailableDesc: string;
 }
 
 const EN: Dictionary = {
@@ -813,6 +815,8 @@ const EN: Dictionary = {
   settingsStatusConnected: "Connected",
   settingsStatusSignedOut: "Signed out",
   settingsStatusNotSynced: "Not synced locally",
+  storageUnavailable: "Storage unavailable",
+  storageUnavailableDesc: "Could not reach cloud storage. Saved data was not modified — try refreshing later.",
 };
 
 const HE: Dictionary = {
@@ -1213,6 +1217,8 @@ const HE: Dictionary = {
   settingsStatusConnected: "מחובר",
   settingsStatusSignedOut: "מנותק",
   settingsStatusNotSynced: "לא מסונכרן מקומית",
+  storageUnavailable: "האחסון אינו זמין כרגע (Storage unavailable)",
+  storageUnavailableDesc: "לא ניתן להתחבר לאחסון בענן כרגע. הנתונים השמורים לא נפגעו — נסה לרענן שוב בעוד כמה רגעים.",
 };
 
 const DICTS: Record<Locale, Dictionary> = { en: EN, he: HE };

@@ -11,6 +11,7 @@ agentic-os.config.json
 .preferences.json
 .session-parse-cache.json
 .history-cache.json
+.history-sync-state.json
 .attention-ack.json
 .alert-state.json
 .agentic-worktrees/

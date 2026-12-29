@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -42,10 +43,12 @@ function getIsoWeekKey(dateStr: string): string {
 export default function HistoryLakeSection({
   history: controlledHistory,
   loading: controlledLoading,
+  error: controlledError,
   enabledProviders,
 }: {
   history?: HistoryLakePayload | null;
   loading?: boolean;
+  error?: string | null;
   enabledProviders?: ProviderId[];
 }) {
   const { t, dir, locale } = useI18n();
@@ -54,6 +57,7 @@ export default function HistoryLakeSection({
   const isControlled = controlledHistory !== undefined;
   const [internalData, setInternalData] = useState<HistoryLakePayload | null>(null);
   const [internalLoading, setInternalLoading] = useState(!isControlled);
+  const [internalError, setInternalError] = useState<string | null>(null);
   const [metric, setMetric] = useState<HeatMetric>("sessions");
   const [trendDays, setTrendDays] = useState<TrendDays>(90);
   const [sortBy, setSortBy] = useState<SortKey>("totalCostUsd");
@@ -71,17 +75,27 @@ export default function HistoryLakeSection({
         if (etagRef.current) headers["If-None-Match"] = etagRef.current;
         const res = await fetch("/api/history", { headers, cache: "no-store" });
         if (res.status === 304) {
+          if (active) setInternalError(null);
           setInternalLoading(false);
+          return;
+        }
+        if (res.status === 503) {
+          if (active) setInternalError(t.storageUnavailable);
           return;
         }
         if (res.ok) {
           const etag = res.headers.get("etag");
           if (etag) etagRef.current = etag;
           const json = (await res.json()) as { history: HistoryLakePayload | null };
-          if (active) setInternalData(json.history ?? null);
+          if (active) {
+            setInternalData(json.history ?? null);
+            setInternalError(null);
+          }
+        } else if (active) {
+          setInternalError(t.loadingError);
         }
       } catch {
-        // non-fatal
+        if (active) setInternalError(t.loadingError);
       } finally {
         if (active) setInternalLoading(false);
       }
@@ -90,10 +104,11 @@ export default function HistoryLakeSection({
     return () => {
       active = false;
     };
-  }, [isControlled]);
+  }, [isControlled, t]);
 
   const data = isControlled ? controlledHistory : internalData;
   const loading = isControlled ? Boolean(controlledLoading) : internalLoading;
+  const error = isControlled ? (controlledError ?? null) : internalError;
 
   const dayLookup = useMemo(() => {
     const map = new Map<string, HistoryLakePayload["dailyRollups"][number]>();
@@ -197,6 +212,16 @@ export default function HistoryLakeSection({
     return (
       <div className="rounded-2xl border border-white/[0.08] bg-[#0c0e15]/95 p-6 text-center text-xs text-slate-400">
         {t.loadingHistory}
+      </div>
+    );
+  }
+
+  if (error && !data) {
+    return (
+      <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center space-y-2">
+        <AlertTriangle className="h-7 w-7 text-rose-400 mx-auto" />
+        <h3 className="text-sm font-bold text-rose-100">{error}</h3>
+        <p className="text-xs text-rose-200/80">{t.storageUnavailableDesc}</p>
       </div>
     );
   }

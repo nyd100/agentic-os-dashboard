@@ -1,7 +1,13 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getAppName } from "@/lib/config";
-import { readAttentionAck, readPreferences, readSnapshot } from "@/lib/storage";
+import {
+  isStorageError,
+  readAttentionAck,
+  readPreferences,
+  readSnapshot,
+  readWidgetMetaUpdatedAt,
+} from "@/lib/storage";
 import type { ProviderId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +55,40 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Invalid or missing widget token" }, { status: 401 });
   }
 
+  const ifNoneMatch = req.headers.get("if-none-match");
+  if (ifNoneMatch) {
+    try {
+      const meta = await readWidgetMetaUpdatedAt();
+      if (meta.snapshot) {
+        const fastEtag = `W/"${meta.snapshot}:${meta.ack || "0"}:${meta.prefs || "0"}"`;
+        if (ifNoneMatch === fastEtag) {
+          return new NextResponse(null, {
+            status: 304,
+            headers: {
+              ETag: fastEtag,
+              "Cache-Control": "no-store, max-age=0",
+            },
+          });
+        }
+      }
+    } catch (err) {
+      if (isStorageError(err)) {
+        return NextResponse.json(
+          { error: "Storage unavailable" },
+          {
+            status: 503,
+            headers: { "Cache-Control": "no-store, max-age=0" },
+          }
+        );
+      }
+      console.error("[api/widget] readWidgetMetaUpdatedAt failed:", err);
+      return NextResponse.json(
+        { error: "Failed to read telemetry snapshot" },
+        { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
+      );
+    }
+  }
+
   let snapshot;
   let ack;
   let prefs;
@@ -59,15 +99,27 @@ export async function GET(req: NextRequest) {
       readPreferences(),
     ]);
   } catch (err) {
+    if (isStorageError(err)) {
+      return NextResponse.json(
+        { error: "Storage unavailable" },
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store, max-age=0" },
+        }
+      );
+    }
     console.error("[api/widget] readSnapshot failed:", err);
-    return NextResponse.json({ error: "Failed to read telemetry snapshot" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to read telemetry snapshot" },
+      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   }
   if (!snapshot) {
     return NextResponse.json({ error: "No telemetry snapshot yet" }, { status: 404 });
   }
 
   const etag = `W/"${snapshot.updatedAt}:${ack?.updatedAt || "0"}:${prefs?.updatedAt || "0"}"`;
-  if (req.headers.get("if-none-match") === etag) {
+  if (ifNoneMatch === etag) {
     return new NextResponse(null, {
       status: 304,
       headers: {

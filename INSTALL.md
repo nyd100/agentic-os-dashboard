@@ -94,7 +94,7 @@ Two supported options:
 
 ---
 
-## 4. Deploying to Vercel + Private Blob
+## 4. Deploying to Vercel + Upstash Redis
 
 If you skipped Phase 3 in `npm run setup`, run these steps manually:
 
@@ -105,8 +105,8 @@ vercel link
 ```
 
 1. Open your project in the [Vercel Dashboard](https://vercel.com/dashboard).
-2. Navigate to **Storage → Create Database → Blob**.
-3. **CRITICAL:** Choose **Private** access (never Public). Vercel automatically attaches `BLOB_READ_WRITE_TOKEN` to your project.
+2. Navigate to **Storage → Browse Marketplace → Upstash → Upstash Redis** (free tier: 500,000 commands & 10 GB/mo).
+3. Connect the Redis database to your project. Vercel automatically attaches `KV_REST_API_URL` and `KV_REST_API_TOKEN` (server-side only; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are also supported).
 4. Push your local environment variables from `.env.local` to Vercel:
    ```bash
    node scripts/configure-env.mjs

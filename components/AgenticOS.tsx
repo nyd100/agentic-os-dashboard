@@ -311,6 +311,7 @@ export default function AgenticOS() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [tab, setTab] = useState<TabId>("overview");
   const [workflowMode, setWorkflowMode] = useState<"kanban" | "list" | "activity" | "flow" | "intelligence">("kanban");
   const [systemSubTab, setSystemSubTab] = useState<"telemetry" | "config" | "settings">("telemetry");
@@ -433,10 +434,16 @@ export default function AgenticOS() {
       });
       if (res.status === 304) {
         setError(null);
+        setStorageUnavailable(false);
         return;
       }
       if (res.status === 401) {
         window.location.href = "/login";
+        return;
+      }
+      if (res.status === 503) {
+        setStorageUnavailable(true);
+        setError(t.storageUnavailable);
         return;
       }
       if (!res.ok) {
@@ -448,6 +455,7 @@ export default function AgenticOS() {
       const json = (await res.json()) as UsageApiResponse;
       setData(json);
       setError(null);
+      setStorageUnavailable(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : t.loadingError);
     } finally {
@@ -458,7 +466,11 @@ export default function AgenticOS() {
 
   useEffect(() => {
     fetchUsage(false);
-    const poll = setInterval(() => fetchUsage(false), 60_000);
+    const poll = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchUsage(false);
+      }
+    }, 5 * 60_000);
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         fetchUsage(false);
@@ -1688,6 +1700,16 @@ export default function AgenticOS() {
                   className="h-72 animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.03]"
                 />
               ))}
+            </div>
+          ) : !snapshot && storageUnavailable ? (
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-8 text-center">
+              <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-rose-400" />
+              <h2 className="text-base sm:text-lg font-bold text-rose-100">
+                {t.storageUnavailable}
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-xs sm:text-sm text-rose-200/80">
+                {t.storageUnavailableDesc}
+              </p>
             </div>
           ) : !snapshot ? (
             <div className="rounded-2xl border border-white/10 bg-[#0c0e15]/95 p-8 text-center">

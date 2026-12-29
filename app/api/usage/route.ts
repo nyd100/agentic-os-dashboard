@@ -8,7 +8,7 @@ import {
   verifySessionToken,
 } from "@/lib/auth";
 import { ALL_PROVIDERS, getAppName, getEnabledProviders, isValidProviderId } from "@/lib/config";
-import { readSnapshot, writeSnapshot } from "@/lib/storage";
+import { isStorageError, readSnapshot, readSnapshotUpdatedAt, writeSnapshot } from "@/lib/storage";
 import type { ProviderId, ProviderSnapshot, UsageApiResponse, UsageSnapshot } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +57,21 @@ export async function GET(req: NextRequest) {
   const live = req.nextUrl.searchParams.get("live") === "1";
 
   try {
+    const ifNoneMatch = req.headers.get("if-none-match");
+    if (!live && ifNoneMatch) {
+      const updatedAt = await readSnapshotUpdatedAt();
+      const fastEtag = `W/"${updatedAt || "empty"}"`;
+      if (ifNoneMatch === fastEtag) {
+        return new NextResponse(null, {
+          status: 304,
+          headers: {
+            ETag: fastEtag,
+            "Cache-Control": "no-store, max-age=0",
+          },
+        });
+      }
+    }
+
     let snapshot: UsageSnapshot | null = null;
 
     if (!isVercel && live) {
@@ -71,7 +86,7 @@ export async function GET(req: NextRequest) {
     }
 
     const etag = `W/"${snapshot?.updatedAt || "empty"}"`;
-    if (!live && req.headers.get("if-none-match") === etag) {
+    if (!live && ifNoneMatch === etag) {
       return new NextResponse(null, {
         status: 304,
         headers: {
@@ -98,10 +113,19 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (err) {
+    if (isStorageError(err)) {
+      return NextResponse.json(
+        { error: "Storage unavailable" },
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store, max-age=0" },
+        }
+      );
+    }
     console.error("[api/usage] GET failed:", err);
     return NextResponse.json(
       { error: "Failed to load telemetry snapshot" },
-      { status: 500 }
+      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   }
 }
@@ -194,7 +218,19 @@ export async function POST(req: NextRequest) {
       sessionsCount: saved.sessions.length,
     });
   } catch (err) {
+    if (isStorageError(err)) {
+      return NextResponse.json(
+        { error: "Storage unavailable" },
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store, max-age=0" },
+        }
+      );
+    }
     console.error("[api/usage] POST save failed:", err);
-    return NextResponse.json({ error: "Failed to save snapshot" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to save snapshot" },
+      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   }
 }

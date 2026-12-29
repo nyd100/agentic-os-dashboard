@@ -5,7 +5,7 @@ import {
   SESSION_COOKIE_NAME,
   verifySessionToken,
 } from "@/lib/auth";
-import { readHistoryLake, writeHistoryLake } from "@/lib/storage";
+import { isStorageError, readHistoryLake, readHistoryUpdatedAt, writeHistoryLake } from "@/lib/storage";
 import type { HistoryLakePayload } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -33,10 +33,25 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const ifNoneMatch = req.headers.get("if-none-match");
+    if (ifNoneMatch) {
+      const updatedAt = await readHistoryUpdatedAt();
+      const fastEtag = `W/"${updatedAt || "empty"}"`;
+      if (ifNoneMatch === fastEtag) {
+        return new NextResponse(null, {
+          status: 304,
+          headers: {
+            ETag: fastEtag,
+            "Cache-Control": "no-store, max-age=0",
+          },
+        });
+      }
+    }
+
     const history = await readHistoryLake();
     const etag = `W/"${history?.updatedAt || "empty"}"`;
 
-    if (req.headers.get("if-none-match") === etag) {
+    if (ifNoneMatch === etag) {
       return new NextResponse(null, {
         status: 304,
         headers: {
@@ -56,10 +71,19 @@ export async function GET(req: NextRequest) {
       }
     );
   } catch (err) {
+    if (isStorageError(err)) {
+      return NextResponse.json(
+        { error: "Storage unavailable" },
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store, max-age=0" },
+        }
+      );
+    }
     console.error("[api/history] GET failed:", err);
     return NextResponse.json(
       { error: "Failed to load history lake" },
-      { status: 500 }
+      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   }
 }
@@ -133,7 +157,19 @@ export async function POST(req: NextRequest) {
       archiveCount: saved.recentArchive.length,
     });
   } catch (err) {
+    if (isStorageError(err)) {
+      return NextResponse.json(
+        { error: "Storage unavailable" },
+        {
+          status: 503,
+          headers: { "Cache-Control": "no-store, max-age=0" },
+        }
+      );
+    }
     console.error("[api/history] POST save failed:", err);
-    return NextResponse.json({ error: "Failed to save history lake" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to save history lake" },
+      { status: 500, headers: { "Cache-Control": "no-store, max-age=0" } }
+    );
   }
 }
