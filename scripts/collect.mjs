@@ -255,18 +255,53 @@ function locateClaudeExe() {
   return null;
 }
 
-async function refreshClaudeOAuthToken(credPath) {
-  try {
-    const claudeBin = locateClaudeExe();
-    if (!claudeBin) return null;
-    await execFileAsync(claudeBin, ["auth", "status"], { timeout: 15000, windowsHide: true });
-    const refreshed = JSON.parse(fs.readFileSync(credPath, "utf8"));
-    const oauth = refreshed.claudeAiOauth || refreshed.oauth || {};
-    const token = typeof oauth.accessToken === "string" ? oauth.accessToken.trim() : "";
-    return token ? { oauth, accessToken: token } : null;
-  } catch {
-    return null;
+async function runClaudeCmd(claudeBin, args, timeout) {
+  const isCmd = process.platform === "win32" && claudeBin.toLowerCase().endsWith(".cmd");
+  if (isCmd) {
+    await execFileAsync("cmd.exe", ["/d", "/c", claudeBin, ...args], {
+      timeout,
+      windowsHide: true,
+    });
+  } else {
+    await execFileAsync(claudeBin, args, {
+      timeout,
+      windowsHide: true,
+    });
   }
+}
+
+async function refreshClaudeOAuthToken(credPath, prevToken = "") {
+  const claudeBin = locateClaudeExe();
+  if (!claudeBin) return null;
+
+  // In Claude Code 2.1.x, `claude doctor` refreshes an expired 8h OAuth accessToken
+  // using the 30-day refreshToken without consuming any inference quota (`claude auth status`
+  // only inspects local metadata). Fall back to `claude auth status` if needed.
+  const attempts = [
+    { args: ["doctor"], timeout: 20000 },
+    { args: ["auth", "status"], timeout: 15000 },
+  ];
+
+  for (const attempt of attempts) {
+    try {
+      await runClaudeCmd(claudeBin, attempt.args, attempt.timeout);
+    } catch {
+      // continue to re-read or try fallback
+    }
+    try {
+      const refreshed = JSON.parse(fs.readFileSync(credPath, "utf8"));
+      const oauth = refreshed.claudeAiOauth || refreshed.oauth || {};
+      const token = typeof oauth.accessToken === "string" ? oauth.accessToken.trim() : "";
+      const freshExpiry =
+        typeof oauth.expiresAt === "number" && oauth.expiresAt > Date.now() + 5 * 60_000;
+      if (token && ((prevToken && token !== prevToken) || freshExpiry)) {
+        return { oauth, accessToken: token };
+      }
+    } catch {
+      // ignore unreadable file and try next attempt
+    }
+  }
+  return null;
 }
 
 export async function collectClaudeQuota() {
@@ -312,9 +347,9 @@ export async function collectClaudeQuota() {
   let accessToken = typeof oauth.accessToken === "string" ? oauth.accessToken.trim() : "";
   const plan = oauth.subscriptionType || oauth.rateLimitTier || null;
 
-  // If the 8-hour OAuth accessToken is expired (or within 5 min of expiring), refresh it via `claude auth status`
-  if (accessToken && typeof oauth.expiresAt === "number" && nowMs >= oauth.expiresAt - 5 * 60_000) {
-    const refreshed = await refreshClaudeOAuthToken(credPath);
+  // If the 8-hour OAuth accessToken is expired (or within 15 min of expiring), refresh it via `claude doctor`
+  if (accessToken && typeof oauth.expiresAt === "number" && nowMs >= oauth.expiresAt - 15 * 60_000) {
+    const refreshed = await refreshClaudeOAuthToken(credPath, accessToken);
     if (refreshed) {
       oauth = refreshed.oauth;
       accessToken = refreshed.accessToken;
@@ -365,9 +400,9 @@ export async function collectClaudeQuota() {
 
     let res = await fetchUsage(accessToken);
 
-    // Reactive retry: if Anthropic rejected the token with 401/403, refresh once via `claude auth status` and retry
+    // Reactive retry: if Anthropic rejected the token with 401/403, refresh once via `claude doctor` and retry
     if (res.status === 401 || res.status === 403) {
-      const refreshed = await refreshClaudeOAuthToken(credPath);
+      const refreshed = await refreshClaudeOAuthToken(credPath, accessToken);
       if (refreshed && refreshed.accessToken !== accessToken) {
         accessToken = refreshed.accessToken;
         res = await fetchUsage(accessToken);

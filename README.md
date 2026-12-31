@@ -92,7 +92,7 @@ flowchart LR
 | **Vercel Account + Upstash Redis** | Hosts the cloud dashboard and stores snapshots, history, alert acks, and preferences under `agentic-os:*` keys. | Free tier (500K cmds / 10 GB/mo) |
 | **Google Cloud Console Account** | Creates an OAuth 2.0 Web Application client to protect the dashboard with Google Sign-In. | Free (no billing required) |
 | **1–4 Supported AI Tools** (pick any subset): | | |
-| — **Claude Code** | Reads 5h & weekly OAuth usage + local JSONL sessions (`claude auth login`). Automatically refreshes expired 8-hour tokens via `claude auth status`. | Existing subscription |
+| — **Claude Code** | Reads 5h & weekly OAuth usage + local JSONL sessions (`claude auth login`). Automatically refreshes expired 8-hour tokens via `claude doctor` (zero inference quota consumed). | Existing subscription |
 | — **OpenAI Codex** | Queries local `codex app-server` RPC + session logs (`CODEX_HOME` or `~/.codex`). | Existing subscription |
 | — **Google Antigravity** | Queries local `agy` CLI usage, AI credits, brain sessions, and subagents. | Existing subscription |
 | — **Cursor IDE** | Queries `cursor.com/api/usage` using local `state.vscdb` (`node:sqlite` read-only) or optional `CURSOR_SESSION_TOKEN` cookie (`WorkosCursorSessionToken`). | Existing subscription |
